@@ -1,0 +1,484 @@
+package com.omo.music.feature.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.omo.music.core.common.formatDurationMs
+import com.omo.music.core.designsystem.components.Artwork
+import com.omo.music.core.designsystem.components.ArtworkBackdrop
+import com.omo.music.core.designsystem.components.GlassBottomSheet
+import com.omo.music.core.designsystem.components.GlassCard
+import com.omo.music.core.designsystem.components.GlassIconButton
+import com.omo.music.core.designsystem.components.GlassSlider
+import com.omo.music.core.designsystem.components.GlassTopBar
+import com.omo.music.core.designsystem.components.OmoEmptyState
+import com.omo.music.core.designsystem.components.glass
+import com.omo.music.core.designsystem.theme.OmoShapes
+import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.playback.PlaybackUiState
+import com.omo.music.core.playback.RepeatMode
+import com.omo.music.domain.model.Song
+
+/**
+ * Full player. Artwork supplies the atmosphere through a single blurred backdrop layer; every
+ * control sits in a frosted glass card so the text stays readable over any cover.
+ */
+@Composable
+fun PlayerScreen(
+    state: PlaybackUiState,
+    isFavorite: Boolean,
+    onBack: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onPlayAt: (Int) -> Unit,
+    onMoveInQueue: (Int, Int) -> Unit,
+    onRemoveFromQueue: (Int) -> Unit,
+    onClearQueue: () -> Unit,
+    onDismissError: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OmoTheme.colors
+    val song = state.currentSong
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        ArtworkBackdrop(url = song?.artworkUrl)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
+        ) {
+            GlassTopBar(
+                title = "Now playing",
+                subtitle = song?.album,
+                onBack = onBack,
+                actions = {
+                    if (state.queue.isNotEmpty()) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.QueueMusic,
+                            contentDescription = "Open queue",
+                            onClick = { showQueue = true },
+                            container = false,
+                        )
+                    }
+                },
+            )
+            if (song == null) {
+                OmoEmptyState(
+                    icon = Icons.Rounded.MusicOff,
+                    title = "Nothing playing",
+                    message = "Pick a song from Home, Search, or your Library and it will start playing here.",
+                    modifier = Modifier.fillMaxWidth().padding(top = 72.dp),
+                )
+                return@Column
+            }
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                val artSize = minOf(maxWidth * 0.74f, maxHeight * 0.94f)
+                Artwork(
+                    url = song.artworkUrl,
+                    contentDescription = "Artwork for ${song.title}",
+                    modifier = Modifier.size(artSize),
+                    shape = OmoShapes.extraLarge,
+                )
+            }
+            PlayerControlsCard(
+                state = state,
+                song = song,
+                isFavorite = isFavorite,
+                onTogglePlay = onTogglePlay,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onSeek = onSeek,
+                onToggleShuffle = onToggleShuffle,
+                onCycleRepeat = onCycleRepeat,
+                onToggleFavorite = onToggleFavorite,
+                onDismissError = onDismissError,
+            )
+        }
+    }
+
+    if (showQueue) {
+        QueueSheet(
+            queue = state.queue,
+            currentIndex = state.currentIndex,
+            isPlaying = state.isPlaying,
+            onDismiss = { showQueue = false },
+            onPlayAt = { index ->
+                onPlayAt(index)
+                showQueue = false
+            },
+            onMoveInQueue = onMoveInQueue,
+            onRemoveFromQueue = onRemoveFromQueue,
+            onClearQueue = {
+                onClearQueue()
+                showQueue = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun PlayerControlsCard(
+    state: PlaybackUiState,
+    song: Song,
+    isFavorite: Boolean,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDismissError: () -> Unit,
+) {
+    val colors = OmoTheme.colors
+    var scrub by remember(song.id) { mutableStateOf<Float?>(null) }
+    val progress = scrub ?: state.progress
+    val duration = state.durationMs
+    val elapsedLabel = formatDurationMs(((progress * duration).toLong()).coerceAtLeast(0L))
+    val totalLabel = if (duration > 0L) formatDurationMs(duration) else "--:--"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glass(shape = OmoShapes.extraLarge, strong = true)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = song.title,
+                    style = OmoTheme.typography.titleLarge,
+                    color = colors.primaryText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = song.artist,
+                    style = OmoTheme.typography.bodyMedium,
+                    color = colors.secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            GlassIconButton(
+                icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                onClick = onToggleFavorite,
+                selected = isFavorite,
+                tint = if (isFavorite) colors.accent else colors.primaryText,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        GlassSlider(
+            value = progress,
+            onValueChange = { scrub = it },
+            onValueChangeFinished = {
+                val target = scrub
+                if (target != null && duration > 0L) {
+                    onSeek((target * duration).toLong().coerceIn(0L, duration))
+                }
+                scrub = null
+            },
+            enabled = duration > 0L,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = elapsedLabel,
+                style = OmoTheme.typography.caption,
+                color = colors.secondaryText,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = totalLabel,
+                style = OmoTheme.typography.caption,
+                color = colors.secondaryText,
+            )
+        }
+        if (state.error != null) {
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = OmoShapes.medium,
+                strong = true,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = state.error,
+                        style = OmoTheme.typography.bodySmall,
+                        color = colors.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = onDismissError) {
+                        Text(
+                            text = "Dismiss",
+                            style = OmoTheme.typography.labelLarge,
+                            color = colors.accent,
+                        )
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            GlassIconButton(
+                icon = Icons.Rounded.Shuffle,
+                contentDescription = if (state.shuffleEnabled) "Shuffle on" else "Shuffle off",
+                onClick = onToggleShuffle,
+                selected = state.shuffleEnabled,
+                container = false,
+            )
+            GlassIconButton(
+                icon = Icons.Rounded.SkipPrevious,
+                contentDescription = "Previous track",
+                onClick = onPrevious,
+                container = false,
+                enabled = state.hasPrevious,
+                size = 48.dp,
+            )
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent, CircleShape)
+                    .clickable(role = Role.Button, onClick = onTogglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.isBuffering) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = colors.onAccent,
+                        strokeWidth = 2.5.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        tint = colors.onAccent,
+                        modifier = Modifier.size(38.dp),
+                    )
+                }
+            }
+            GlassIconButton(
+                icon = Icons.Rounded.SkipNext,
+                contentDescription = "Next track",
+                onClick = onNext,
+                container = false,
+                size = 48.dp,
+            )
+            val repeatIcon = if (state.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat
+            GlassIconButton(
+                icon = repeatIcon,
+                contentDescription = state.repeatMode.label,
+                onClick = onCycleRepeat,
+                selected = state.repeatMode != RepeatMode.OFF,
+                tint = if (state.repeatMode != RepeatMode.OFF) colors.accent else colors.primaryText,
+                container = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QueueSheet(
+    queue: List<Song>,
+    currentIndex: Int,
+    isPlaying: Boolean,
+    onDismiss: () -> Unit,
+    onPlayAt: (Int) -> Unit,
+    onMoveInQueue: (Int, Int) -> Unit,
+    onRemoveFromQueue: (Int) -> Unit,
+    onClearQueue: () -> Unit,
+) {
+    val colors = OmoTheme.colors
+    GlassBottomSheet(onDismissRequest = onDismiss) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Queue",
+                    style = OmoTheme.typography.titleLarge,
+                    color = colors.primaryText,
+                )
+                Text(
+                    text = if (queue.size == 1) "1 track" else "${queue.size} tracks",
+                    style = OmoTheme.typography.caption,
+                    color = colors.secondaryText,
+                )
+            }
+            if (queue.isNotEmpty()) {
+                TextButton(onClick = onClearQueue) {
+                    Text(
+                        text = "Clear queue",
+                        style = OmoTheme.typography.labelLarge,
+                        color = colors.secondaryText,
+                    )
+                }
+            }
+        }
+        if (queue.isEmpty()) {
+            Text(
+                text = "The queue is empty. Play a song or use a track menu to add songs to the queue.",
+                style = OmoTheme.typography.bodyMedium,
+                color = colors.secondaryText,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp),
+                contentPadding = PaddingValues(bottom = 8.dp),
+            ) {
+                itemsIndexed(
+                    items = queue,
+                    key = { index, song -> "queue:${song.id}:$index" },
+                ) { index, song ->
+                    val isCurrent = index == currentIndex
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(OmoShapes.medium)
+                                .clickable(role = Role.Button) { onPlayAt(index) }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${index + 1}",
+                                style = OmoTheme.typography.caption,
+                                color = colors.mutedText,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.width(22.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Artwork(
+                                url = song.artworkUrl,
+                                contentDescription = null,
+                                modifier = Modifier.size(42.dp),
+                                shape = OmoShapes.small,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = song.title,
+                                    style = OmoTheme.typography.titleSmall,
+                                    color = if (isCurrent) colors.accent else colors.primaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = song.artist,
+                                    style = OmoTheme.typography.bodySmall,
+                                    color = colors.secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        GlassIconButton(
+                            icon = Icons.Rounded.ArrowUpward,
+                            contentDescription = "Move ${song.title} up in queue",
+                            onClick = { onMoveInQueue(index, index - 1) },
+                            enabled = index > 0,
+                            container = false,
+                            size = 40.dp,
+                        )
+                        GlassIconButton(
+                            icon = Icons.Rounded.ArrowDownward,
+                            contentDescription = "Move ${song.title} down in queue",
+                            onClick = { onMoveInQueue(index, index + 1) },
+                            enabled = index < queue.lastIndex,
+                            container = false,
+                            size = 40.dp,
+                        )
+                        GlassIconButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = "Remove ${song.title} from queue",
+                            onClick = { onRemoveFromQueue(index) },
+                            container = false,
+                            size = 40.dp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

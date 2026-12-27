@@ -1,0 +1,267 @@
+package com.omo.music.feature.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.omo.music.core.designsystem.components.GlassPanel
+import com.omo.music.core.designsystem.components.GlassSlider
+import com.omo.music.core.designsystem.components.GlassTabBar
+import com.omo.music.core.designsystem.components.GlassTopBar
+import com.omo.music.core.designsystem.theme.GlassConfig
+import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.domain.model.AppSettings
+import com.omo.music.domain.model.AudioQuality
+import com.omo.music.domain.model.ThemeMode
+import kotlin.math.roundToInt
+
+@Composable
+fun SettingsScreen(
+    settings: AppSettings,
+    blurPreviewRadius: Float,
+    onBack: () -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onBlurEnabledChange: (Boolean) -> Unit,
+    onBlurRadiusChange: (Float) -> Unit,
+    onBlurRadiusChangeFinished: () -> Unit,
+    onReducedTransparencyChange: (Boolean) -> Unit,
+    onReducedMotionChange: (Boolean) -> Unit,
+    onDynamicArtworkChange: (Boolean) -> Unit,
+    onAudioQualityChange: (AudioQuality) -> Unit,
+    modifier: Modifier = Modifier,
+    appVersion: String = "1.0.0",
+) {
+    val colors = OmoTheme.colors
+    val glass = OmoTheme.glass
+    val themeModes = ThemeMode.entries
+    val qualities = AudioQuality.entries
+    Column(modifier = modifier.fillMaxSize()) {
+        GlassTopBar(
+            title = "Settings",
+            subtitle = "Saved automatically on this device",
+            onBack = onBack,
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "appearance") {
+                SettingsSection(title = "Appearance") {
+                    Text(
+                        text = "Theme",
+                        style = OmoTheme.typography.titleSmall,
+                        color = colors.primaryText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    GlassTabBar(
+                        tabs = themeModes.map { it.label },
+                        selectedIndex = themeModes.indexOf(settings.themeMode),
+                        onSelect = { index -> onThemeModeChange(themeModes[index]) },
+                        scrollable = false,
+                        horizontalPadding = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
+            item(key = "glass") {
+                SettingsSection(title = "Glass and motion") {
+                    SettingsToggleRow(
+                        title = "Blur artwork backdrop",
+                        subtitle = if (glass.useBlur) {
+                            "Softens the artwork behind the full player on supported Android versions."
+                        } else {
+                            "Unavailable right now. Needs Android 12 or newer on a device with enough memory, and reduced transparency off."
+                        },
+                        checked = settings.blurEnabled,
+                        onCheckedChange = onBlurEnabledChange,
+                        enabled = glass.blurSupported,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val effectiveRadius = blurPreviewRadius.coerceIn(0f, GlassConfig.MAX_BLUR_DP)
+                    Text(
+                        text = "Blur radius: ${effectiveRadius.roundToInt()} dp",
+                        style = OmoTheme.typography.titleSmall,
+                        color = if (settings.blurEnabled && glass.blurSupported) colors.primaryText else colors.mutedText,
+                    )
+                    GlassSlider(
+                        value = effectiveRadius / GlassConfig.MAX_BLUR_DP,
+                        onValueChange = { fraction ->
+                            onBlurRadiusChange(fraction * GlassConfig.MAX_BLUR_DP)
+                        },
+                        onValueChangeFinished = onBlurRadiusChangeFinished,
+                        enabled = settings.blurEnabled && glass.blurSupported,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SettingsToggleRow(
+                        title = "Dynamic artwork background",
+                        subtitle = "Uses the current track's artwork as the backdrop of the full player.",
+                        checked = settings.dynamicArtworkBackground,
+                        onCheckedChange = onDynamicArtworkChange,
+                    )
+                    SettingsToggleRow(
+                        title = "Reduced transparency",
+                        subtitle = "Replaces translucent glass with solid surfaces for stronger contrast.",
+                        checked = settings.reducedTransparency,
+                        onCheckedChange = onReducedTransparencyChange,
+                    )
+                    SettingsToggleRow(
+                        title = "Reduced motion",
+                        subtitle = "Turns off crossfades and animated transitions where the app controls them.",
+                        checked = settings.reducedMotion,
+                        onCheckedChange = onReducedMotionChange,
+                    )
+                }
+            }
+
+            item(key = "playback") {
+                SettingsSection(title = "Playback") {
+                    Text(
+                        text = "Audio quality",
+                        style = OmoTheme.typography.titleSmall,
+                        color = colors.primaryText,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Steers which audio stream OMO prefers when YouTube Music offers several. Higher quality uses more data.",
+                        style = OmoTheme.typography.bodySmall,
+                        color = colors.secondaryText,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    GlassTabBar(
+                        tabs = qualities.map { it.label },
+                        selectedIndex = qualities.indexOf(settings.audioQuality),
+                        onSelect = { index -> onAudioQualityChange(qualities[index]) },
+                        scrollable = false,
+                        horizontalPadding = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+
+            item(key = "about") {
+                SettingsSection(title = "About OMO") {
+                    Text(
+                        text = "Version $appVersion",
+                        style = OmoTheme.typography.titleSmall,
+                        color = colors.primaryText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "OMO is a local-first music player. Your profile, playlists, liked songs, history and preferences stay on this device.",
+                        style = OmoTheme.typography.bodySmall,
+                        color = colors.secondaryText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Music metadata and streams come from YouTube Music. OMO is not affiliated with YouTube or Google. The YouTube Music client is adapted from Metrolist and used under the GNU General Public License v3.0. OMO itself is released under GPL-3.0.",
+                        style = OmoTheme.typography.bodySmall,
+                        color = colors.secondaryText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "A username only names a local profile. It is not a password and does not protect your data.",
+                        style = OmoTheme.typography.caption,
+                        color = colors.mutedText,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    val colors = OmoTheme.colors
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = OmoTheme.typography.labelLarge,
+            color = colors.secondaryText,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
+        GlassPanel(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    val colors = OmoTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(
+                enabled = enabled,
+                role = Role.Switch,
+                onClick = { onCheckedChange(!checked) },
+            )
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = OmoTheme.typography.titleSmall,
+                color = if (enabled) colors.primaryText else colors.mutedText,
+            )
+            Text(
+                text = subtitle,
+                style = OmoTheme.typography.bodySmall,
+                color = if (enabled) colors.secondaryText else colors.mutedText,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                checkedBorderColor = colors.accent,
+                uncheckedThumbColor = colors.secondaryText,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.glassBorder,
+                disabledCheckedThumbColor = colors.mutedText,
+                disabledCheckedTrackColor = colors.divider,
+                disabledUncheckedThumbColor = colors.mutedText,
+                disabledUncheckedTrackColor = colors.surfaceHigh,
+                disabledUncheckedBorderColor = colors.divider,
+            ),
+        )
+    }
+}

@@ -1,0 +1,54 @@
+package com.omo.music.domain.repository
+
+import com.omo.music.domain.model.AlbumDetail
+import com.omo.music.domain.model.AppSettings
+import com.omo.music.domain.model.ArtistDetail
+import com.omo.music.domain.model.AudioQuality
+import com.omo.music.domain.model.HomeFeed
+import com.omo.music.domain.model.RemotePlaylistDetail
+import com.omo.music.domain.model.SearchFilter
+import com.omo.music.domain.model.SearchResults
+import com.omo.music.domain.model.Song
+import com.omo.music.domain.model.StreamInfo
+import com.omo.music.domain.model.ThemeMode
+import kotlinx.coroutines.flow.Flow
+
+/** Remote music catalog used by the app. All calls return [Result] so network failures stay recoverable. */
+interface MusicRepository {
+    suspend fun getHomeFeed(forceRefresh: Boolean = false): Result<HomeFeed>
+    suspend fun search(query: String, filter: SearchFilter): Result<SearchResults>
+    suspend fun searchContinuation(continuation: String): Result<SearchResults>
+    suspend fun getSuggestions(query: String): Result<List<String>>
+    suspend fun getAlbum(browseId: String): Result<AlbumDetail>
+    suspend fun getArtist(browseId: String): Result<ArtistDetail>
+    suspend fun getRemotePlaylist(playlistId: String): Result<RemotePlaylistDetail>
+    suspend fun getCachedSong(songId: String): Song?
+}
+
+/** Vendor-neutral contract implemented by the YouTube Music provider module. */
+interface MusicProvider {
+    suspend fun home(): Result<HomeFeed>
+    suspend fun search(query: String, filter: SearchFilter): Result<SearchResults>
+    suspend fun searchContinuation(continuation: String): Result<SearchResults>
+    suspend fun suggestions(query: String): Result<List<String>>
+    suspend fun album(browseId: String): Result<AlbumDetail>
+    suspend fun artist(browseId: String): Result<ArtistDetail>
+    suspend fun playlist(playlistId: String): Result<RemotePlaylistDetail>
+    suspend fun resolveStream(songId: String): Result<StreamInfo>
+}
+
+/** Resolves a playable stream URL for a track id. Implemented by the data layer. */
+interface StreamResolver {
+    suspend fun resolveStream(songId: String): Result<StreamInfo>
+}
+
+interface SettingsRepository {
+    val settings: Flow<AppSettings>
+    suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setBlurEnabled(enabled: Boolean)
+    suspend fun setBlurRadius(radius: Float)
+    suspend fun setReducedTransparency(enabled: Boolean)
+    suspend fun setReducedMotion(enabled: Boolean)
+    suspend fun setDynamicArtworkBackground(enabled: Boolean)
+    suspend fun setAudioQuality(quality: AudioQuality)
+}
