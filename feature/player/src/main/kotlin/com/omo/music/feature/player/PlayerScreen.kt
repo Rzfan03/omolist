@@ -257,7 +257,8 @@ private fun PlayerControlsCard(
                 color = colors.secondaryText,
             )
         }
-        if (state.error != null) {
+        val error = state.error
+        if (error != null) {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = OmoShapes.medium,
@@ -266,7 +267,7 @@ private fun PlayerControlsCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = state.error,
+                        text = error,
                         style = OmoTheme.typography.bodySmall,
                         color = colors.error,
                         modifier = Modifier.weight(1f),

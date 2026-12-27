@@ -85,7 +85,7 @@ class LibraryViewModel(
                 when (prefs.sort) {
                     LibrarySort.TITLE -> list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
                     LibrarySort.ARTIST -> list.sortedWith(
-                        compareBy(String.CASE_INSENSITIVE_ORDER) { it.artist }
+                        compareBy<Song, String>(String.CASE_INSENSITIVE_ORDER) { it.artist }
                             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
                     )
                     else -> list
@@ -108,7 +108,7 @@ class LibraryViewModel(
             .let { list ->
                 when (prefs.sort) {
                     LibrarySort.ARTIST -> list.sortedWith(
-                        compareBy(String.CASE_INSENSITIVE_ORDER) { it.artistName ?: "" }
+                        compareBy<Album, String>(String.CASE_INSENSITIVE_ORDER) { it.artistName ?: "" }
                             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
                     )
                     LibrarySort.YEAR -> list.sortedWith(
@@ -129,7 +129,7 @@ class LibraryViewModel(
                         compareBy(String.CASE_INSENSITIVE_ORDER) { it.song.title }
                     )
                     LibrarySort.ARTIST -> list.sortedWith(
-                        compareBy(String.CASE_INSENSITIVE_ORDER) { it.song.artist }
+                        compareBy<ListeningHistoryEntry, String>(String.CASE_INSENSITIVE_ORDER) { it.song.artist }
                             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.song.title }
                     )
                     else -> list

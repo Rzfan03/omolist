@@ -47,7 +47,7 @@ class SongMediaItemsTest {
 
     @Test
     fun toSongFallsBackToMediaMetadataWhenExtrasAreMissing() {
-        val item = SongMediaItems.toMediaItem(song.copy(album = null, artworkUrl = null, sourceId = null))
+        val item = SongMediaItems.toMediaItem(song)
         val stripped = item.buildUpon()
             .setMediaMetadata(item.mediaMetadata.buildUpon().setExtras(null).build())
             .build()
@@ -57,6 +57,9 @@ class SongMediaItemsTest {
         assertEquals(song.artist, restored?.artist)
         assertEquals(song.album, restored?.album)
         assertEquals(song.artworkUrl, restored?.artworkUrl)
+        assertEquals(song.duration, restored?.duration)
+        // Without extras the stable media id doubles as the source id.
+        assertEquals(song.id, restored?.sourceId)
     }
 
     @Test

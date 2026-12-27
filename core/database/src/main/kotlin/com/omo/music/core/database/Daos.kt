@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -34,10 +35,12 @@ interface UserProfileDao {
 
 @Dao
 interface SongDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // @Upsert updates existing rows in place. REPLACE deletes and reinserts, which would cascade
+    // through favorites, playlist_songs and listening_history every time a known song is seen again.
+    @Upsert
     suspend fun upsert(song: SongEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(songs: List<SongEntity>)
 
     @Query("SELECT * FROM songs WHERE id = :id LIMIT 1")

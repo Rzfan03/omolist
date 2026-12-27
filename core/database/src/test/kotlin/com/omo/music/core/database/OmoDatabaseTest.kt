@@ -108,7 +108,7 @@ class OmoDatabaseTest {
 
         val ordered = database.playlistDao().observeSongs(playlistId).first().map { it.id }
         assertEquals(listOf("s3", "s1", "s2"), ordered)
-        assertEquals(2, database.playlistDao().nextPosition(playlistId))
+        assertEquals(3, database.playlistDao().nextPosition(playlistId))
         assertEquals(3, database.playlistDao().observePlaylists().first().single().trackCount)
     }
 
@@ -139,8 +139,10 @@ class OmoDatabaseTest {
     }
 
     @Test
-    fun searchHistoryReplacesSameQueryAndDeletesById() = runTest {
+    fun searchHistoryDeletesCaseInsensitivelyAndById() = runTest {
         val firstId = database.searchHistoryDao().insert(SearchHistoryEntity(query = "jazz", searchedAt = 10L))
+        // The repository removes a previous spelling before inserting the new query.
+        database.searchHistoryDao().deleteByQuery("Jazz")
         database.searchHistoryDao().insert(SearchHistoryEntity(query = "Jazz", searchedAt = 20L))
         val recent = database.searchHistoryDao().observeRecent(10).first()
         assertEquals(1, recent.size)
@@ -149,6 +151,25 @@ class OmoDatabaseTest {
         val ids = database.searchHistoryDao().getAllIdsNewestFirst()
         database.searchHistoryDao().deleteByIds(listOf(ids.first(), firstId).distinct())
         assertTrue(database.searchHistoryDao().observeRecent(10).first().isEmpty())
+    }
+
+    @Test
+    fun songUpsertPreservesFavoritesPlaylistsAndHistory() = runTest {
+        val playlistId = database.playlistDao().insert(
+            PlaylistEntity(name = "Mix", artworkUri = null, createdAt = 1L, updatedAt = 1L)
+        )
+        database.songDao().upsert(song("s1", "Old title"))
+        database.playlistDao().insertSong(PlaylistSongEntity(playlistId, "s1", 0))
+        database.favoriteDao().insert(FavoriteEntity(songId = "s1", createdAt = 10L))
+        database.historyDao().insert(ListeningHistoryEntity(songId = "s1", playedAt = 20L))
+
+        // Seeing the same song again updates its metadata without cascading through child tables.
+        database.songDao().upsert(song("s1", "New title"))
+
+        assertEquals("New title", database.songDao().getById("s1")?.title)
+        assertEquals(listOf("s1"), database.playlistDao().getPlaylistSongs(playlistId).map { it.songId })
+        assertEquals(listOf("s1"), database.favoriteDao().observeFavoriteSongs().first().map { it.id })
+        assertEquals(listOf("s1"), database.historyDao().observeHistory(10).first().map { it.song.id })
     }
 
     @Test

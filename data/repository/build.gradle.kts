@@ -19,6 +19,7 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:database"))
     implementation(project(":data:local"))
+    implementation(libs.androidx.room.runtime)
     implementation(project(":domain:model"))
     implementation(project(":domain:repository"))
     implementation(project(":domain:usecase"))
