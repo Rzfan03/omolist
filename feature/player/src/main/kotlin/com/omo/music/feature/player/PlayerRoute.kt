@@ -18,6 +18,7 @@ fun PlayerRoute(
     libraryRepository: LibraryRepository,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLyrics: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -62,5 +63,6 @@ fun PlayerRoute(
         onClearQueue = playback::clearQueue,
         onDismissError = playback::clearError,
         modifier = modifier,
+        onOpenLyrics = onOpenLyrics,
     )
 }

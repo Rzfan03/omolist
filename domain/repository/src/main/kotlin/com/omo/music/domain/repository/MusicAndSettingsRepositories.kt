@@ -5,6 +5,8 @@ import com.omo.music.domain.model.AppSettings
 import com.omo.music.domain.model.ArtistDetail
 import com.omo.music.domain.model.AudioQuality
 import com.omo.music.domain.model.HomeFeed
+import com.omo.music.domain.model.Lyrics
+import com.omo.music.domain.model.LyricsStyle
 import com.omo.music.domain.model.RemotePlaylistDetail
 import com.omo.music.domain.model.SearchFilter
 import com.omo.music.domain.model.SearchResults
@@ -22,6 +24,7 @@ interface MusicRepository {
     suspend fun getAlbum(browseId: String): Result<AlbumDetail>
     suspend fun getArtist(browseId: String): Result<ArtistDetail>
     suspend fun getRemotePlaylist(playlistId: String): Result<RemotePlaylistDetail>
+    suspend fun getLyrics(songId: String, forceRefresh: Boolean = false): Result<Lyrics?>
     suspend fun getCachedSong(songId: String): Song?
 }
 
@@ -35,6 +38,8 @@ interface MusicProvider {
     suspend fun artist(browseId: String): Result<ArtistDetail>
     suspend fun playlist(playlistId: String): Result<RemotePlaylistDetail>
     suspend fun resolveStream(songId: String): Result<StreamInfo>
+    /** Returns raw lyrics text (LRC or plain) for a track, or null when the provider has none. */
+    suspend fun lyrics(songId: String): Result<String?> = Result.success(null)
 }
 
 /** Resolves a playable stream URL for a track id. Implemented by the data layer. */
@@ -51,4 +56,5 @@ interface SettingsRepository {
     suspend fun setReducedMotion(enabled: Boolean)
     suspend fun setDynamicArtworkBackground(enabled: Boolean)
     suspend fun setAudioQuality(quality: AudioQuality)
+    suspend fun setLyricsStyle(style: LyricsStyle)
 }

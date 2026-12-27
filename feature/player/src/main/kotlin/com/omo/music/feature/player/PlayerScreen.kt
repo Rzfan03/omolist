@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -100,6 +101,7 @@ fun PlayerScreen(
     onClearQueue: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLyrics: () -> Unit = {},
 ) {
     val colors = OmoTheme.colors
     val song = state.currentSong
@@ -117,6 +119,14 @@ fun PlayerScreen(
                 subtitle = song?.album,
                 onBack = onBack,
                 actions = {
+                    if (song != null) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.Subtitles,
+                            contentDescription = "Show lyrics",
+                            onClick = onOpenLyrics,
+                            container = false,
+                        )
+                    }
                     if (state.queue.isNotEmpty()) {
                         GlassIconButton(
                             icon = Icons.Rounded.QueueMusic,

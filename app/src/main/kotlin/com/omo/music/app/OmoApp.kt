@@ -56,6 +56,7 @@ import com.omo.music.domain.model.UserProfile
 import com.omo.music.feature.auth.AuthRoute
 import com.omo.music.feature.home.HomeRoute
 import com.omo.music.feature.library.LibraryRoute
+import com.omo.music.feature.player.LyricsRoute
 import com.omo.music.feature.player.PlayerRoute
 import com.omo.music.feature.playlist.PlaylistDetailRoute
 import com.omo.music.feature.profile.EditProfileRoute
@@ -76,6 +77,7 @@ object OmoRoutes {
     const val EDIT_PROFILE = "edit_profile"
     const val SETTINGS = "settings"
     const val PLAYER = "player"
+    const val LYRICS = "lyrics"
     const val PLAYLIST = "playlist/{playlistId}"
     const val ALBUM = "album/{browseId}"
     const val ARTIST = "artist/{browseId}"
@@ -354,6 +356,15 @@ private fun OmoNavGraph(
                         navController.navigate(OmoRoutes.HOME) { launchSingleTop = true }
                     }
                 },
+                onOpenLyrics = { navController.navigate(OmoRoutes.LYRICS) { launchSingleTop = true } },
+            )
+        }
+        composable(OmoRoutes.LYRICS) {
+            LyricsRoute(
+                playback = container.playback,
+                musicRepository = container.musicRepository,
+                settingsRepository = container.settingsRepository,
+                onBack = { navController.popBackStack() },
             )
         }
         detailRoute(

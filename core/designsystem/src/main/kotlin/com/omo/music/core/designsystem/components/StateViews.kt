@@ -85,13 +85,15 @@ fun OmoErrorState(
             color = colors.primaryText,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = message,
-            style = OmoTheme.typography.bodyMedium,
-            color = colors.secondaryText,
-            textAlign = TextAlign.Center,
-        )
+        if (message.isNotBlank() && message != title) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = message,
+                style = OmoTheme.typography.bodyMedium,
+                color = colors.secondaryText,
+                textAlign = TextAlign.Center,
+            )
+        }
         if (onRetry != null) {
             Spacer(Modifier.height(18.dp))
             GlassButton(

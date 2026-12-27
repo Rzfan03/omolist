@@ -20,6 +20,7 @@ import com.omo.music.provider.youtube.innertube.models.ArtistItem
 import com.omo.music.provider.youtube.innertube.models.PlaylistItem
 import com.omo.music.provider.youtube.innertube.models.SongItem
 import com.omo.music.provider.youtube.innertube.models.YTItem
+import com.omo.music.provider.youtube.innertube.models.WatchEndpoint
 import com.omo.music.provider.youtube.innertube.models.YouTubeClient
 import com.omo.music.provider.youtube.innertube.models.response.PlayerResponse
 import com.omo.music.provider.youtube.innertube.utils.createUrl
@@ -184,6 +185,13 @@ class YouTubeMusicProvider : MusicProvider {
             lastError = IllegalStateException("No playable audio stream was returned for this track")
         }
         Result.failure(lastError ?: IllegalStateException("Unable to resolve a stream for this track"))
+    }
+
+    override suspend fun lyrics(songId: String): Result<String?> = safeCall {
+        val next = YouTube.next(WatchEndpoint(videoId = songId))
+            .getOrElse { error -> return@safeCall Result.failure(error) }
+        val endpoint = next.lyricsEndpoint ?: return@safeCall Result.success(null)
+        YouTube.lyrics(endpoint)
     }
 
     private fun resolveFormatUrl(format: PlayerResponse.StreamingData.Format): String? {

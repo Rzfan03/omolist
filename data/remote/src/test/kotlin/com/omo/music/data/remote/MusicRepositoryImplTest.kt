@@ -39,6 +39,8 @@ private class FakeMusicProvider : MusicProvider {
     var searchResult: Result<SearchResults> = Result.success(SearchResults())
     var streamResult: Result<StreamInfo> =
         Result.success(StreamInfo(songId = "s1", url = "https://stream.example/audio", expiresInSeconds = 3600))
+    var lyricsCalls = 0
+    var lyricsResult: Result<String?> = Result.success(null)
 
     override suspend fun home(): Result<HomeFeed> {
         homeCalls += 1
@@ -63,6 +65,11 @@ private class FakeMusicProvider : MusicProvider {
         Result.failure(UnsupportedOperationException())
 
     override suspend fun resolveStream(songId: String): Result<StreamInfo> = streamResult
+
+    override suspend fun lyrics(songId: String): Result<String?> {
+        lyricsCalls += 1
+        return lyricsResult
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -196,5 +203,37 @@ class MusicRepositoryImplTest {
         assertEquals(detail, repo.getAlbum("a1").getOrThrow())
         assertEquals(2, database.albumDao().observeAll().first().size)
         assertEquals(listOf("ar1"), database.artistDao().observeAll().first().map { it.id })
+    }
+
+    @Test
+    fun lyricsAreParsedCachedAndFallBackWhenOffline() = runTest {
+        provider.lyricsResult = Result.success("[00:10.00]First line\n[00:12.50]Second line")
+        val lyrics = repository.getLyrics("s1").getOrThrow()!!
+        assertEquals("s1", lyrics.trackId)
+        assertEquals(true, lyrics.isSynced)
+        assertEquals(listOf("First line", "Second line"), lyrics.lines.map { it.text })
+        assertEquals(1, provider.lyricsCalls)
+
+        // Fresh cache avoids a provider call.
+        repository.getLyrics("s1").getOrThrow()
+        assertEquals(1, provider.lyricsCalls)
+
+        // Expired cache falls back to the cached lyrics when the provider fails.
+        now += 31L * 24 * 60 * 60 * 1000L
+        provider.lyricsResult = Result.failure(IllegalStateException("offline"))
+        val stale = repository.getLyrics("s1").getOrThrow()!!
+        assertEquals(listOf("First line", "Second line"), stale.lines.map { it.text })
+        assertEquals(2, provider.lyricsCalls)
+
+        // Uncached lyrics surface provider failure.
+        assertTrue(repository.getLyrics("missing").isFailure)
+
+        // Plain text lyrics parse as unsynchronized and empty responses stay unavailable.
+        provider.lyricsResult = Result.success("Line one\nLine two")
+        val plain = repository.getLyrics("s2").getOrThrow()!!
+        assertEquals(false, plain.isSynced)
+        assertEquals(listOf("Line one", "Line two"), plain.lines.map { it.text })
+        provider.lyricsResult = Result.success(null)
+        assertTrue(repository.getLyrics("s3").getOrThrow() == null)
     }
 }

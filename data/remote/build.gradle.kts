@@ -21,6 +21,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":domain:model"))
     implementation(project(":domain:repository"))
+    implementation(project(":domain:usecase"))
     implementation(project(":music-provider:youtube-music"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)

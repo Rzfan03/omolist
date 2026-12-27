@@ -3,6 +3,8 @@ package com.omo.music.data.local
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.omo.music.domain.model.AppSettings
 import com.omo.music.domain.model.AudioQuality
+import com.omo.music.domain.model.LyricsFontWeight
+import com.omo.music.domain.model.LyricsStyle
 import com.omo.music.domain.model.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,6 +58,27 @@ class PreferencesRepositoryImplTest {
             repository.setAudioQuality(AudioQuality.MAX)
             assertEquals(ThemeMode.SYSTEM, repository.settings.first().themeMode)
             assertEquals(AudioQuality.MAX, repository.settings.first().audioQuality)
+
+            val style = LyricsStyle(
+                fontSizeSp = 24f,
+                fontWeight = LyricsFontWeight.BOLD,
+                lineSpacing = 1.6f,
+                inactiveOpacity = 0.35f,
+                activePosition = 0.5f,
+                animationIntensity = 0.8f,
+            )
+            repository.setLyricsStyle(style)
+            assertEquals(style, repository.settings.first().lyricsStyle)
+
+            repository.setLyricsStyle(style.copy(fontSizeSp = 100f, inactiveOpacity = 0.01f))
+            val clamped = repository.settings.first().lyricsStyle
+            assertEquals(LyricsStyle.MAX_FONT_SIZE_SP, clamped.fontSizeSp)
+            assertEquals(LyricsStyle.MIN_INACTIVE_OPACITY, clamped.inactiveOpacity)
+
+            repository.setLyricsStyle(style.copy(activePosition = 0.95f, lineSpacing = 0.2f))
+            val clampedPosition = repository.settings.first().lyricsStyle
+            assertEquals(LyricsStyle.MAX_ACTIVE_POSITION, clampedPosition.activePosition)
+            assertEquals(LyricsStyle.MIN_LINE_SPACING, clampedPosition.lineSpacing)
         } finally {
             scope.cancel()
             directory.deleteRecursively()

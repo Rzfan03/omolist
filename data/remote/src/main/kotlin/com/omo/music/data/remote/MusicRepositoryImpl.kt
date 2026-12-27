@@ -13,6 +13,7 @@ import com.omo.music.domain.model.Artist
 import com.omo.music.domain.model.ArtistDetail
 import com.omo.music.domain.model.CatalogItem
 import com.omo.music.domain.model.HomeFeed
+import com.omo.music.domain.model.Lyrics
 import com.omo.music.domain.model.RemotePlaylistDetail
 import com.omo.music.domain.model.SearchFilter
 import com.omo.music.domain.model.SearchResults
@@ -21,6 +22,7 @@ import com.omo.music.domain.model.StreamInfo
 import com.omo.music.domain.repository.MusicProvider
 import com.omo.music.domain.repository.MusicRepository
 import com.omo.music.domain.repository.StreamResolver
+import com.omo.music.domain.usecase.LrcParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +129,34 @@ class MusicRepositoryImpl(
             }
         }
 
+    override suspend fun getLyrics(songId: String, forceRefresh: Boolean): Result<Lyrics?> =
+        withContext(ioDispatcher) {
+            val now = clock()
+            val cacheKey = "$LYRICS_CACHE_PREFIX$songId"
+            if (!forceRefresh) {
+                readCache<Lyrics>(cacheKey, now)?.let { cached ->
+                    return@withContext Result.success(cached)
+                }
+            }
+            safeCall { provider.lyrics(songId) }.fold(
+                onSuccess = { raw ->
+                    val parsed = LrcParser.parse(
+                        trackId = songId,
+                        raw = raw,
+                        source = LYRICS_SOURCE,
+                    )
+                    if (parsed != null) {
+                        runCatching { writeCache(cacheKey, parsed, now, LYRICS_TTL_MS) }
+                    }
+                    Result.success(parsed)
+                },
+                onFailure = { error ->
+                    val stale = readCache<Lyrics>(cacheKey, now, ignoreExpiry = true)
+                    if (stale != null) Result.success(stale) else Result.failure(error)
+                },
+            )
+        }
+
     override suspend fun getCachedSong(songId: String): Song? = withContext(ioDispatcher) {
         songDao.getById(songId)?.toDomain()
     }
@@ -215,5 +245,8 @@ class MusicRepositoryImpl(
         private const val HOME_CACHE_KEY = "home_feed"
         private const val HOME_TTL_MS = OmoConstants.HOME_CACHE_TTL_MS
         private const val SEARCH_TTL_MS = 10 * 60 * 1000L
+        private const val LYRICS_CACHE_PREFIX = "lyrics:"
+        private const val LYRICS_TTL_MS = 30L * 24 * 60 * 60 * 1000L
+        private const val LYRICS_SOURCE = Lyrics.DEFAULT_SOURCE
     }
 }

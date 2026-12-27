@@ -12,6 +12,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.omo.music.core.common.OmoConstants
 import com.omo.music.domain.model.AppSettings
 import com.omo.music.domain.model.AudioQuality
+import com.omo.music.domain.model.LyricsFontWeight
+import com.omo.music.domain.model.LyricsStyle
 import com.omo.music.domain.model.ThemeMode
 import com.omo.music.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +37,12 @@ class PreferencesRepositoryImpl(
         val reducedMotion = booleanPreferencesKey("reduced_motion")
         val dynamicArtworkBackground = booleanPreferencesKey("dynamic_artwork_background")
         val audioQuality = stringPreferencesKey("audio_quality")
+        val lyricsFontSize = floatPreferencesKey("lyrics_font_size")
+        val lyricsFontWeight = stringPreferencesKey("lyrics_font_weight")
+        val lyricsLineSpacing = floatPreferencesKey("lyrics_line_spacing")
+        val lyricsInactiveOpacity = floatPreferencesKey("lyrics_inactive_opacity")
+        val lyricsActivePosition = floatPreferencesKey("lyrics_active_position")
+        val lyricsAnimationIntensity = floatPreferencesKey("lyrics_animation_intensity")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -53,6 +61,15 @@ class PreferencesRepositoryImpl(
             reducedMotion = this[Keys.reducedMotion] ?: defaults.reducedMotion,
             dynamicArtworkBackground = this[Keys.dynamicArtworkBackground] ?: defaults.dynamicArtworkBackground,
             audioQuality = enumOrDefault(this[Keys.audioQuality], defaults.audioQuality),
+            lyricsStyle = LyricsStyle(
+                fontSizeSp = this[Keys.lyricsFontSize] ?: defaults.lyricsStyle.fontSizeSp,
+                fontWeight = enumOrDefault(this[Keys.lyricsFontWeight], defaults.lyricsStyle.fontWeight),
+                lineSpacing = this[Keys.lyricsLineSpacing] ?: defaults.lyricsStyle.lineSpacing,
+                inactiveOpacity = this[Keys.lyricsInactiveOpacity] ?: defaults.lyricsStyle.inactiveOpacity,
+                activePosition = this[Keys.lyricsActivePosition] ?: defaults.lyricsStyle.activePosition,
+                animationIntensity = this[Keys.lyricsAnimationIntensity]
+                    ?: defaults.lyricsStyle.animationIntensity,
+            ).sanitized(),
         )
     }
 
@@ -85,6 +102,18 @@ class PreferencesRepositoryImpl(
 
     override suspend fun setAudioQuality(quality: AudioQuality) {
         dataStore.edit { it[Keys.audioQuality] = quality.name }
+    }
+
+    override suspend fun setLyricsStyle(style: LyricsStyle) {
+        val clean = style.sanitized()
+        dataStore.edit { prefs ->
+            prefs[Keys.lyricsFontSize] = clean.fontSizeSp
+            prefs[Keys.lyricsFontWeight] = clean.fontWeight.name
+            prefs[Keys.lyricsLineSpacing] = clean.lineSpacing
+            prefs[Keys.lyricsInactiveOpacity] = clean.inactiveOpacity
+            prefs[Keys.lyricsActivePosition] = clean.activePosition
+            prefs[Keys.lyricsAnimationIntensity] = clean.animationIntensity
+        }
     }
 
     companion object {

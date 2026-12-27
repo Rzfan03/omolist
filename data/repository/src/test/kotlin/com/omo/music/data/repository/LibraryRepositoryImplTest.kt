@@ -30,6 +30,7 @@ class LibraryRepositoryImplTest {
     private lateinit var imageStore: FakeImageStore
     private lateinit var repository: LibraryRepositoryImpl
     private var now = 1_000L
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
     fun setUp() {
@@ -41,7 +42,7 @@ class LibraryRepositoryImplTest {
         repository = LibraryRepositoryImpl(
             database = database,
             imageStore = imageStore,
-            ioDispatcher = UnconfinedTestDispatcher(),
+            ioDispatcher = testDispatcher,
             clock = { now },
         )
     }
@@ -62,7 +63,7 @@ class LibraryRepositoryImplTest {
     )
 
     @Test
-    fun favoriteTogglePersistsSongAndRemovesIt() = runTest {
+    fun favoriteTogglePersistsSongAndRemovesIt() = runTest(testDispatcher) {
         repository.setFavorite(song("s1"), true).getOrThrow()
         assertEquals(listOf("s1"), repository.observeFavoriteSongs().first().map { it.id })
         assertEquals(setOf("s1"), repository.observeFavoriteIds().first())
@@ -75,7 +76,7 @@ class LibraryRepositoryImplTest {
     }
 
     @Test
-    fun playlistLifecycleAddsRemovesAndReordersSongs() = runTest {
+    fun playlistLifecycleAddsRemovesAndReordersSongs() = runTest(testDispatcher) {
         val playlistId = repository.createPlaylist("  Late night  ").getOrThrow()
         assertTrue(repository.createPlaylist("   ").isFailure)
         assertEquals("Late night", repository.observePlaylists().first().single().name)
@@ -103,7 +104,7 @@ class LibraryRepositoryImplTest {
     }
 
     @Test
-    fun playlistArtworkIsManagedReplacedAndDeleted() = runTest {
+    fun playlistArtworkIsManagedReplacedAndDeleted() = runTest(testDispatcher) {
         val playlistId = repository.createPlaylist("Mix").getOrThrow()
         repository.setPlaylistArtwork(playlistId, "content://picker/cover1").getOrThrow()
         val first = repository.observePlaylists().first().single().artworkUri!!
@@ -133,12 +134,12 @@ class LibraryRepositoryImplTest {
     }
 
     @Test
-    fun artworkSetterFailsForMissingPlaylist() = runTest {
+    fun artworkSetterFailsForMissingPlaylist() = runTest(testDispatcher) {
         assertTrue(repository.setPlaylistArtwork(999L, "content://picker/cover").isFailure)
     }
 
     @Test
-    fun recordPlayedPersistsHistoryAndRecentlyPlayed() = runTest {
+    fun recordPlayedPersistsHistoryAndRecentlyPlayed() = runTest(testDispatcher) {
         repository.recordPlayed(song("s1", "First")).getOrThrow()
         now = 2_000L
         repository.recordPlayed(song("s2", "Second")).getOrThrow()
@@ -153,7 +154,7 @@ class LibraryRepositoryImplTest {
     }
 
     @Test
-    fun searchHistoryDeduplicatesAndTrimsToLimit() = runTest {
+    fun searchHistoryDeduplicatesAndTrimsToLimit() = runTest(testDispatcher) {
         repository.addSearchQuery("  jazz  ").getOrThrow()
         now += 1
         repository.addSearchQuery("JAZZ").getOrThrow()
