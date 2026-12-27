@@ -23,12 +23,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.omo.music.core.designsystem.components.GlassPanel
 import com.omo.music.core.designsystem.components.GlassSlider
+import com.omo.music.core.designsystem.components.GlassSliderRow
 import com.omo.music.core.designsystem.components.GlassTabBar
 import com.omo.music.core.designsystem.components.GlassTopBar
 import com.omo.music.core.designsystem.theme.GlassConfig
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.AppSettings
 import com.omo.music.domain.model.AudioQuality
+import com.omo.music.domain.model.LyricsFontWeight
+import com.omo.music.domain.model.LyricsStyle
 import com.omo.music.domain.model.ThemeMode
 import kotlin.math.roundToInt
 import com.omo.music.core.designsystem.theme.OmoSpacing
@@ -46,6 +49,9 @@ fun SettingsScreen(
     onReducedMotionChange: (Boolean) -> Unit,
     onDynamicArtworkChange: (Boolean) -> Unit,
     onAudioQualityChange: (AudioQuality) -> Unit,
+    lyricsPreview: LyricsStyle = settings.lyricsStyle,
+    onLyricsStylePreview: (LyricsStyle) -> Unit = {},
+    onLyricsStyleChange: (LyricsStyle) -> Unit = {},
     modifier: Modifier = Modifier,
     appVersion: String = "1.0.0",
 ) {
@@ -53,6 +59,7 @@ fun SettingsScreen(
     val glass = OmoTheme.glass
     val themeModes = ThemeMode.entries
     val qualities = AudioQuality.entries
+    val weights = LyricsFontWeight.entries
     Column(modifier = modifier.fillMaxSize()) {
         GlassTopBar(
             title = "Settings",
@@ -159,6 +166,205 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "lyrics") {
+                SettingsSection(title = "Lyrics") {
+                    Text(
+                        text = "Font weight",
+                        style = OmoTheme.typography.titleSmall,
+                        color = colors.primaryText,
+                    )
+                    Spacer(Modifier.height(OmoSpacing.xs))
+                    Text(
+                        text = "Controls how active lyric lines are emphasized in the synchronized lyrics view.",
+                        style = OmoTheme.typography.bodySmall,
+                        color = colors.secondaryText,
+                    )
+                    Spacer(Modifier.height(OmoSpacing.sm))
+                    GlassTabBar(
+                        tabs = weights.map { it.label },
+                        selectedIndex = weights.indexOf(lyricsPreview.fontWeight),
+                        onSelect = { index ->
+                            val next = lyricsPreview.copy(fontWeight = weights[index])
+                            onLyricsStylePreview(next)
+                            onLyricsStyleChange(next)
+                        },
+                        scrollable = false,
+                        horizontalPadding = 0.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(OmoSpacing.md))
+                    GlassSliderRow(
+                        label = "Font size",
+                        valueText = "${lyricsPreview.fontSizeSp.roundToInt()} sp",
+                        value = lyricsFraction(
+                            lyricsPreview.fontSizeSp,
+                            LyricsStyle.MIN_FONT_SIZE_SP,
+                            LyricsStyle.MAX_FONT_SIZE_SP,
+                        ),
+                        onChange = { fraction ->
+                            onLyricsStylePreview(
+                                lyricsPreview.copy(
+                                    fontSizeSp = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_FONT_SIZE_SP,
+                                        LyricsStyle.MAX_FONT_SIZE_SP,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChangeFinished = { fraction ->
+                            onLyricsStyleChange(
+                                lyricsPreview.copy(
+                                    fontSizeSp = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_FONT_SIZE_SP,
+                                        LyricsStyle.MAX_FONT_SIZE_SP,
+                                    ),
+                                ),
+                            )
+                        },
+                    )
+                    Spacer(Modifier.height(OmoSpacing.md))
+                    GlassSliderRow(
+                        label = "Line spacing",
+                        valueText = "${((lyricsPreview.lineSpacing * 100).roundToInt() / 100f)}x",
+                        value = lyricsFraction(
+                            lyricsPreview.lineSpacing,
+                            LyricsStyle.MIN_LINE_SPACING,
+                            LyricsStyle.MAX_LINE_SPACING,
+                        ),
+                        onChange = { fraction ->
+                            onLyricsStylePreview(
+                                lyricsPreview.copy(
+                                    lineSpacing = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_LINE_SPACING,
+                                        LyricsStyle.MAX_LINE_SPACING,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChangeFinished = { fraction ->
+                            onLyricsStyleChange(
+                                lyricsPreview.copy(
+                                    lineSpacing = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_LINE_SPACING,
+                                        LyricsStyle.MAX_LINE_SPACING,
+                                    ),
+                                ),
+                            )
+                        },
+                    )
+                    Spacer(Modifier.height(OmoSpacing.md))
+                    GlassSliderRow(
+                        label = "Inactive line opacity",
+                        valueText = "${(lyricsPreview.inactiveOpacity * 100).roundToInt()}%",
+                        value = lyricsFraction(
+                            lyricsPreview.inactiveOpacity,
+                            LyricsStyle.MIN_INACTIVE_OPACITY,
+                            LyricsStyle.MAX_INACTIVE_OPACITY,
+                        ),
+                        onChange = { fraction ->
+                            onLyricsStylePreview(
+                                lyricsPreview.copy(
+                                    inactiveOpacity = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_INACTIVE_OPACITY,
+                                        LyricsStyle.MAX_INACTIVE_OPACITY,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChangeFinished = { fraction ->
+                            onLyricsStyleChange(
+                                lyricsPreview.copy(
+                                    inactiveOpacity = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_INACTIVE_OPACITY,
+                                        LyricsStyle.MAX_INACTIVE_OPACITY,
+                                    ),
+                                ),
+                            )
+                        },
+                    )
+                    Spacer(Modifier.height(OmoSpacing.md))
+                    GlassSliderRow(
+                        label = "Active line position",
+                        valueText = "${(lyricsPreview.activePosition * 100).roundToInt()}% from top",
+                        value = lyricsFraction(
+                            lyricsPreview.activePosition,
+                            LyricsStyle.MIN_ACTIVE_POSITION,
+                            LyricsStyle.MAX_ACTIVE_POSITION,
+                        ),
+                        onChange = { fraction ->
+                            onLyricsStylePreview(
+                                lyricsPreview.copy(
+                                    activePosition = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_ACTIVE_POSITION,
+                                        LyricsStyle.MAX_ACTIVE_POSITION,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChangeFinished = { fraction ->
+                            onLyricsStyleChange(
+                                lyricsPreview.copy(
+                                    activePosition = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_ACTIVE_POSITION,
+                                        LyricsStyle.MAX_ACTIVE_POSITION,
+                                    ),
+                                ),
+                            )
+                        },
+                    )
+                    Spacer(Modifier.height(OmoSpacing.md))
+                    GlassSliderRow(
+                        label = "Animation intensity",
+                        valueText = if (settings.reducedMotion) {
+                            "Off"
+                        } else {
+                            "${(lyricsPreview.animationIntensity * 100).roundToInt()}%"
+                        },
+                        value = lyricsFraction(
+                            lyricsPreview.animationIntensity,
+                            LyricsStyle.MIN_ANIMATION_INTENSITY,
+                            LyricsStyle.MAX_ANIMATION_INTENSITY,
+                        ),
+                        onChange = { fraction ->
+                            onLyricsStylePreview(
+                                lyricsPreview.copy(
+                                    animationIntensity = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_ANIMATION_INTENSITY,
+                                        LyricsStyle.MAX_ANIMATION_INTENSITY,
+                                    ),
+                                ),
+                            )
+                        },
+                        onChangeFinished = { fraction ->
+                            onLyricsStyleChange(
+                                lyricsPreview.copy(
+                                    animationIntensity = lyricsValue(
+                                        fraction,
+                                        LyricsStyle.MIN_ANIMATION_INTENSITY,
+                                        LyricsStyle.MAX_ANIMATION_INTENSITY,
+                                    ),
+                                ),
+                            )
+                        },
+                        enabled = !settings.reducedMotion,
+                        note = if (settings.reducedMotion) {
+                            "Reduced motion is on, so lyric animation and animated scrolling are off."
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
+
             item(key = "about") {
                 SettingsSection(title = "About OMO") {
                     Text(
@@ -189,6 +395,12 @@ fun SettingsScreen(
         }
     }
 }
+
+private fun lyricsFraction(value: Float, min: Float, max: Float): Float =
+    if (max <= min) 0f else ((value - min) / (max - min)).coerceIn(0f, 1f)
+
+private fun lyricsValue(fraction: Float, min: Float, max: Float): Float =
+    min + fraction.coerceIn(0f, 1f) * (max - min)
 
 @Composable
 private fun SettingsSection(

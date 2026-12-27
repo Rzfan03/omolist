@@ -7,6 +7,8 @@ import androidx.compose.ui.test.performClick
 import com.omo.music.core.designsystem.theme.GlassConfig
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.AppSettings
+import com.omo.music.domain.model.LyricsFontWeight
+import com.omo.music.domain.model.LyricsStyle
 import com.omo.music.domain.model.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -28,6 +30,7 @@ class SettingsScreenTest {
         glass: GlassConfig = GlassConfig(blurSupported = true),
         onBack: () -> Unit = {},
         onTheme: (ThemeMode) -> Unit = {},
+        onLyricsStyle: (LyricsStyle) -> Unit = {},
     ) {
         rule.setContent {
             OmoTheme(themeMode = ThemeMode.DARK, glassConfig = glass) {
@@ -43,6 +46,7 @@ class SettingsScreenTest {
                     onReducedMotionChange = {},
                     onDynamicArtworkChange = {},
                     onAudioQualityChange = {},
+                    onLyricsStyleChange = onLyricsStyle,
                 )
             }
         }
@@ -60,6 +64,7 @@ class SettingsScreenTest {
         rule.onNodeWithText("Reduced transparency").assertIsDisplayed()
         rule.onNodeWithText("Reduced motion").assertIsDisplayed()
         rule.onNodeWithText("Playback").assertIsDisplayed()
+        rule.onNodeWithText("Lyrics").assertIsDisplayed()
         rule.onNodeWithText("About OMO").assertIsDisplayed()
         rule.onNodeWithText("Blur radius: 24 dp").assertIsDisplayed()
     }
@@ -74,6 +79,16 @@ class SettingsScreenTest {
 
         rule.onNodeWithText("System").performClick()
         assertEquals(ThemeMode.SYSTEM, selected)
+    }
+
+    @Test
+    fun lyricsFontWeightTabReportsStyleChange() {
+        var changed: LyricsStyle? = null
+        setSettings(onLyricsStyle = { changed = it })
+
+        rule.onNodeWithText("Bold").performClick()
+        assertEquals(LyricsFontWeight.BOLD, changed?.fontWeight)
+        assertEquals(AppSettings().lyricsStyle.fontSizeSp, changed?.fontSizeSp)
     }
 
     @Test

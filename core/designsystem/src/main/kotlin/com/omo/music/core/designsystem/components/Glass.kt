@@ -27,6 +27,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -329,4 +334,56 @@ fun GlassSlider(
             disabledInactiveTrackColor = colors.divider,
         ),
     )
+}
+
+/**
+ * Labelled slider with a live value label. [onChange] fires while dragging for previews and
+ * [onChangeFinished] fires once on release so callers can persist a single write.
+ */
+@Composable
+fun GlassSliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    onChange: (Float) -> Unit,
+    onChangeFinished: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    note: String? = null,
+) {
+    val colors = OmoTheme.colors
+    var lastFraction by remember { mutableFloatStateOf(value) }
+    LaunchedEffect(value) { lastFraction = value }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                style = OmoTheme.typography.titleSmall,
+                color = if (enabled) colors.primaryText else colors.mutedText,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = valueText,
+                style = OmoTheme.typography.bodySmall,
+                color = if (enabled) colors.secondaryText else colors.mutedText,
+            )
+        }
+        GlassSlider(
+            value = value,
+            onValueChange = { fraction ->
+                lastFraction = fraction
+                onChange(fraction)
+            },
+            onValueChangeFinished = { onChangeFinished(lastFraction) },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (note != null) {
+            Text(
+                text = note,
+                style = OmoTheme.typography.caption,
+                color = colors.mutedText,
+            )
+        }
+    }
 }

@@ -1,6 +1,6 @@
 package com.omo.music.feature.player
 
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +56,7 @@ import com.omo.music.core.designsystem.components.GlassBottomSheet
 import com.omo.music.core.designsystem.components.GlassButton
 import com.omo.music.core.designsystem.components.GlassButtonStyle
 import com.omo.music.core.designsystem.components.GlassIconButton
-import com.omo.music.core.designsystem.components.GlassSlider
+import com.omo.music.core.designsystem.components.GlassSliderRow
 import com.omo.music.core.designsystem.components.GlassTabBar
 import com.omo.music.core.designsystem.components.GlassTopBar
 import com.omo.music.core.designsystem.components.LoadState
@@ -467,7 +466,7 @@ private fun LyricsCustomizationSheet(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(OmoSpacing.lg))
-        LyricsSliderRow(
+        GlassSliderRow(
             label = "Font size",
             valueText = "${style.fontSizeSp.roundToInt()} sp",
             value = normalize(style.fontSizeSp, LyricsStyle.MIN_FONT_SIZE_SP, LyricsStyle.MAX_FONT_SIZE_SP),
@@ -482,7 +481,7 @@ private fun LyricsCustomizationSheet(
                     ),
                 )
             },
-            onFinished = { fraction ->
+            onChangeFinished = { fraction ->
                 onPersist(
                     latestStyle.copy(
                         fontSizeSp = denormalize(
@@ -495,7 +494,7 @@ private fun LyricsCustomizationSheet(
             },
         )
         Spacer(Modifier.height(OmoSpacing.md))
-        LyricsSliderRow(
+        GlassSliderRow(
             label = "Line spacing",
             valueText = "${(style.lineSpacing * 100).roundToInt() / 100f}x",
             value = normalize(style.lineSpacing, LyricsStyle.MIN_LINE_SPACING, LyricsStyle.MAX_LINE_SPACING),
@@ -510,7 +509,7 @@ private fun LyricsCustomizationSheet(
                     ),
                 )
             },
-            onFinished = { fraction ->
+            onChangeFinished = { fraction ->
                 onPersist(
                     latestStyle.copy(
                         lineSpacing = denormalize(
@@ -523,7 +522,7 @@ private fun LyricsCustomizationSheet(
             },
         )
         Spacer(Modifier.height(OmoSpacing.md))
-        LyricsSliderRow(
+        GlassSliderRow(
             label = "Inactive line opacity",
             valueText = "${(style.inactiveOpacity * 100).roundToInt()}%",
             value = normalize(
@@ -542,7 +541,7 @@ private fun LyricsCustomizationSheet(
                     ),
                 )
             },
-            onFinished = { fraction ->
+            onChangeFinished = { fraction ->
                 onPersist(
                     latestStyle.copy(
                         inactiveOpacity = denormalize(
@@ -555,7 +554,7 @@ private fun LyricsCustomizationSheet(
             },
         )
         Spacer(Modifier.height(OmoSpacing.md))
-        LyricsSliderRow(
+        GlassSliderRow(
             label = "Active line position",
             valueText = "${(style.activePosition * 100).roundToInt()}% from top",
             value = normalize(
@@ -574,7 +573,7 @@ private fun LyricsCustomizationSheet(
                     ),
                 )
             },
-            onFinished = { fraction ->
+            onChangeFinished = { fraction ->
                 onPersist(
                     latestStyle.copy(
                         activePosition = denormalize(
@@ -587,7 +586,7 @@ private fun LyricsCustomizationSheet(
             },
         )
         Spacer(Modifier.height(OmoSpacing.md))
-        LyricsSliderRow(
+        GlassSliderRow(
             label = "Animation intensity",
             valueText = if (reducedMotion) {
                 "Off"
@@ -616,7 +615,7 @@ private fun LyricsCustomizationSheet(
                     ),
                 )
             },
-            onFinished = { fraction ->
+            onChangeFinished = { fraction ->
                 onPersist(
                     latestStyle.copy(
                         animationIntensity = denormalize(
@@ -629,53 +628,6 @@ private fun LyricsCustomizationSheet(
             },
         )
         Spacer(Modifier.height(OmoSpacing.xs))
-    }
-}
-
-@Composable
-private fun LyricsSliderRow(
-    label: String,
-    valueText: String,
-    value: Float,
-    onChange: (Float) -> Unit,
-    onFinished: (Float) -> Unit,
-    enabled: Boolean = true,
-    note: String? = null,
-) {
-    val colors = OmoTheme.colors
-    var lastFraction by remember { mutableFloatStateOf(value) }
-    LaunchedEffect(value) { lastFraction = value }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = OmoTheme.typography.titleSmall,
-                color = if (enabled) colors.primaryText else colors.mutedText,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = valueText,
-                style = OmoTheme.typography.bodySmall,
-                color = if (enabled) colors.secondaryText else colors.mutedText,
-            )
-        }
-        GlassSlider(
-            value = value,
-            onValueChange = { fraction ->
-                lastFraction = fraction
-                onChange(fraction)
-            },
-            onValueChangeFinished = { onFinished(lastFraction) },
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (note != null) {
-            Text(
-                text = note,
-                style = OmoTheme.typography.caption,
-                color = colors.mutedText,
-            )
-        }
     }
 }
 

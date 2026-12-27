@@ -25,6 +25,8 @@ object LrcParser {
 
     private data class RawWord(val startMs: Long, val text: String)
 
+    private data class ParsedContent(val text: String, val words: List<RawWord>)
+
     private data class RawLine(
         val startMs: Long,
         val text: String,
@@ -119,20 +121,20 @@ object LrcParser {
         return index
     }
 
-    private fun parseWords(content: String): Pair<String, List<RawWord>> {
+    private fun parseWords(content: String): ParsedContent {
         val matches = WORD_TIME_TAG.findAll(content).toList()
-        if (matches.isEmpty()) return content.trim() to emptyList()
+        if (matches.isEmpty()) return ParsedContent(content.trim(), emptyList())
 
         val leading = content.substring(0, matches.first().range.first)
         if (leading.isNotBlank()) {
             // Text before the first word timestamp cannot be timed, so keep line-level sync only.
-            return stripWordTags(content).trim() to emptyList()
+            return ParsedContent(stripWordTags(content).trim(), emptyList())
         }
 
         val words = mutableListOf<RawWord>()
         for ((index, match) in matches.withIndex()) {
             val startMs = match.toMillisOrNull()
-                ?: return stripWordTags(content).trim() to emptyList()
+                ?: return ParsedContent(stripWordTags(content).trim(), emptyList())
             val segmentEnd = matches.getOrNull(index + 1)?.range?.first ?: content.length
             val segment = content.substring(match.range.last + 1, segmentEnd)
             var text = segment
@@ -142,10 +144,10 @@ object LrcParser {
                 words += RawWord(startMs = startMs, text = text)
             }
         }
-        if (words.isEmpty()) return stripWordTags(content).trim() to emptyList()
+        if (words.isEmpty()) return ParsedContent(stripWordTags(content).trim(), emptyList())
         val text = words.joinToString(separator = "") { it.text }.trim()
-        if (text.isEmpty()) return "" to emptyList()
-        return text to words
+        if (text.isEmpty()) return ParsedContent("", emptyList())
+        return ParsedContent(text, words)
     }
 
     private fun buildWords(words: List<RawWord>, lineStartMs: Long, lineEndMs: Long?): List<LyricWord> {
