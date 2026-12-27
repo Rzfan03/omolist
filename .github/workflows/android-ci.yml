@@ -52,28 +52,34 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/omo-robolectric
-          key: robolectric-android-all-instrumented-14-robolectric-10818077-i7
+          key: robolectric-android-all-instrumented-14-10818077-15-12650502-i7
 
       - name: Prepare Robolectric runtime
         run: |
           DEPS_DIR="$HOME/.cache/omo-robolectric"
           mkdir -p "$DEPS_DIR"
-          JAR="$DEPS_DIR/android-all-instrumented-14-robolectric-10818077-i7.jar"
-          if [ ! -s "$JAR" ]; then
-            URLS=(
-              "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
-              "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
-            )
-            for url in "${URLS[@]}"; do
-              if curl -fL --retry 8 --retry-all-errors --retry-delay 5 --connect-timeout 30 -o "$JAR.part" "$url"; then
-                mv "$JAR.part" "$JAR"
-                break
-              fi
-              rm -f "$JAR.part"
-            done
-          fi
-          test -s "$JAR"
-          ls -lh "$JAR"
+          ARTIFACTS=(
+            "14-robolectric-10818077-i7"
+            "15-robolectric-12650502-i7"
+          )
+          for artifact in "${ARTIFACTS[@]}"; do
+            JAR="$DEPS_DIR/android-all-instrumented-$artifact.jar"
+            if [ ! -s "$JAR" ]; then
+              URLS=(
+                "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$artifact/android-all-instrumented-$artifact.jar"
+                "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$artifact/android-all-instrumented-$artifact.jar"
+              )
+              for url in "${URLS[@]}"; do
+                if curl -fL --retry 8 --retry-all-errors --retry-delay 5 --connect-timeout 30 -o "$JAR.part" "$url"; then
+                  mv "$JAR.part" "$JAR"
+                  break
+                fi
+                rm -f "$JAR.part"
+              done
+            fi
+            test -s "$JAR"
+            ls -lh "$JAR"
+          done
           echo "ROBOLECTRIC_DEPENDENCY_DIR=$DEPS_DIR" >> "$GITHUB_ENV"
 
       - name: Run unit tests, lint, and assemble debug APK

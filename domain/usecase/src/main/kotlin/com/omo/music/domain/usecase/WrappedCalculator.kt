@@ -39,7 +39,7 @@ object WrappedCalculator {
 
     fun compute(history: List<ListeningHistoryEntry>, favorites: List<Song>): WrappedStats {
         val playCounts = history.groupingBy { it.song.id }.eachCount()
-        val lastPlayedAt = history.groupBy { it.song.id }.mapValues { entries -> entries.maxOf { it.playedAt } }
+        val lastPlayedAt = history.groupBy { it.song.id }.mapValues { (_, entries) -> entries.maxOf { it.playedAt } }
         val titleById = history.associate { it.song.id to it.song.title }
 
         val topSongs = playCounts.entries
@@ -57,7 +57,7 @@ object WrappedCalculator {
             )
             .take(TOP_SONG_LIMIT)
 
-        val byYear = history.groupBy { yearOf(it.playedAt) }.mapValues { entries ->
+        val byYear = history.groupBy { yearOf(it.playedAt) }.mapValues { (_, entries) ->
             YearRecap(
                 year = yearOf(entries.first().playedAt),
                 playCount = entries.size,
