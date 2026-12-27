@@ -1,6 +1,7 @@
 package com.omo.music.app
 
 import android.Manifest
+import com.omo.music.BuildConfig
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build

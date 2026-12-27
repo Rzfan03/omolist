@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
             val glassConfig = remember(settings, container.blurSupported) {
                 GlassConfig(
                     blurEnabled = settings.blurEnabled,
-                    blurRadius = settings.blurRadius,
+                    blurRadiusDp = settings.blurRadius,
                     reducedTransparency = settings.reducedTransparency,
                     reducedMotion = settings.reducedMotion,
                     dynamicArtworkBackground = settings.dynamicArtworkBackground,
