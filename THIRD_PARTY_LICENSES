@@ -1,0 +1,43 @@
+# Third-party notices
+
+OMO is licensed under the GNU General Public License v3.0 (see `LICENSE`). It includes or depends on the following third-party software. License texts are available from each project's distribution.
+
+## Adapted source code
+
+### Metrolist v11.0.0
+
+- Project: https://github.com/MetrolistGroup/Metrolist (tag `v11.0.0`)
+- License: GNU General Public License v3.0
+- Use in OMO: the InnerTube client under `music-provider/youtube-music/src/main/kotlin/com/omo/music/provider/youtube/innertube/` was copied from Metrolist v11.0.0 and adapted.
+- Changes made: package renamed from `com.metrolist.innertube` to `com.omo.music.provider.youtube.innertube`; NewPipe page parser removed; `YouTubeClient.ANDROID_VR` added; debug printing of request headers removed; provider wrapper written for OMO domain models.
+- Because this source is GPL-3.0, the adapted files and OMO as a whole are distributed under GPL-3.0.
+
+## Runtime libraries
+
+| Library | License |
+| --- | --- |
+| Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache License 2.0 |
+| AndroidX Core, Activity, Lifecycle, Navigation, Room, DataStore, Splashscreen, Test | Apache License 2.0 |
+| Jetpack Compose (UI, Foundation, Material 3, Material Icons Extended, Runtime) | Apache License 2.0 |
+| AndroidX Media3 (ExoPlayer, Session, Common, DataSource OkHttp) | Apache License 2.0 |
+| Ktor Client (Core, OkHttp, Content Negotiation, Encoding, Serialization JSON) | Apache License 2.0 |
+| OkHttp | Apache License 2.0 |
+| Coil (coil-compose, coil-gif) | Apache License 2.0 |
+| Guava (used by Media3) | Apache License 2.0 |
+| Brotli decoder for Java (`org.brotli:dec`) | MIT License |
+
+## Build and test tooling
+
+| Tool | License |
+| --- | --- |
+| Gradle | Apache License 2.0 |
+| Android Gradle Plugin, desugaring library (`desugar_jdk_libs`) | Apache License 2.0; desugar_jdk_libs includes GPL-2.0 with Classpath Exception components |
+| Kotlin Symbol Processing (KSP) | Apache License 2.0 |
+| JUnit 4 | Eclipse Public License 1.0 |
+| Robolectric | MIT License |
+| AndroidX Test | Apache License 2.0 |
+
+## Not included
+
+- NewPipeExtractor was evaluated for stream extraction but no reliable JitPack artifact was available for the target setup. It is not a dependency of OMO.
+- No YouTube or Google proprietary code, keys, cookies, or credentials are included.

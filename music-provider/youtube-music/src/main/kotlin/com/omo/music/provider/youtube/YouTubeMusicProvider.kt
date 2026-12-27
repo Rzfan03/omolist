@@ -28,7 +28,7 @@ import kotlinx.coroutines.CancellationException
 /**
  * YouTube Music implementation of [MusicProvider].
  *
- * Uses an InnerTube client adapted from Metrolist v11 (GPL-3.0) — see THIRD_PARTY_LICENSES.
+ * Uses an InnerTube client adapted from Metrolist v11 (GPL-3.0), see THIRD_PARTY_LICENSES.
  * Only public, unauthenticated catalog endpoints are used. No credentials are embedded and
  * no DRM or access controls are bypassed. Stream resolution tries several public clients and
  * fails with a readable error when the service does not return a playable audio format.

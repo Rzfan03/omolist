@@ -107,7 +107,10 @@ class LibraryRepositoryImpl(
         runCatching {
             val existing = playlistDao.getPlaylist(playlistId)
             playlistDao.delete(playlistId)
-            existing?.artworkUri?.let { runCatching { imageStore.delete(it) } }
+            val artworkUri = existing?.artworkUri
+            if (artworkUri != null) {
+                runCatching { imageStore.delete(artworkUri) }
+            }
         }
     }
 
