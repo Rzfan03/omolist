@@ -22,6 +22,7 @@ import com.omo.music.core.playback.PlaybackManager
 import com.omo.music.domain.model.PlaylistDetail
 import com.omo.music.domain.model.Song
 import com.omo.music.domain.repository.LibraryRepository
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 @Composable
@@ -34,13 +35,18 @@ fun PlaylistDetailRoute(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var retryKey by remember { mutableStateOf(0) }
     val state by produceState<LoadState<PlaylistDetail?>>(
         initialValue = LoadState.Loading,
         key1 = playlistId,
+        key2 = retryKey,
     ) {
-        libraryRepository.observePlaylistDetail(playlistId).collect { detail ->
-            value = LoadState.Ready(detail)
-        }
+        value = LoadState.Loading
+        libraryRepository.observePlaylistDetail(playlistId)
+            .catch { error -> value = LoadState.Error(error.toUserMessage()) }
+            .collect { detail ->
+                value = LoadState.Ready(detail)
+            }
     }
     val favoriteIds by libraryRepository.observeFavoriteIds()
         .collectAsStateWithLifecycle(initialValue = emptySet())
@@ -92,6 +98,19 @@ fun PlaylistDetailRoute(
             }
         },
         onSongMore = { index, song -> sheetSelection = index to song },
+        onMoveSong = { from, to ->
+            val ids = songs.map { it.id }.toMutableList()
+            if (from in ids.indices && to in ids.indices && from != to) {
+                val moved = ids.removeAt(from)
+                ids.add(to, moved)
+                scope.launch {
+                    libraryRepository.reorderPlaylist(playlistId, ids).onFailure {
+                        toast(it.toUserMessage())
+                    }
+                }
+            }
+        },
+        onRetry = { retryKey += 1 },
         modifier = modifier,
         playingSongId = playbackState.currentSong?.id,
     )
@@ -103,8 +122,6 @@ fun PlaylistDetailRoute(
         PlaylistSongSheet(
             song = song,
             isFavorite = isFavorite,
-            canMoveUp = index > 0,
-            canMoveDown = index < songs.lastIndex,
             onDismiss = { sheetSelection = null },
             onPlayNow = {
                 playback.playQueue(songs, index)
@@ -129,34 +146,6 @@ fun PlaylistDetailRoute(
                         },
                         onFailure = { toast(it.toUserMessage()) },
                     )
-                }
-                sheetSelection = null
-            },
-            onMoveUp = {
-                val ids = songs.map { it.id }.toMutableList()
-                if (index > 0) {
-                    val above = ids[index - 1]
-                    ids[index - 1] = ids[index]
-                    ids[index] = above
-                    scope.launch {
-                        libraryRepository.reorderPlaylist(playlistId, ids).onFailure {
-                            toast(it.toUserMessage())
-                        }
-                    }
-                }
-                sheetSelection = null
-            },
-            onMoveDown = {
-                val ids = songs.map { it.id }.toMutableList()
-                if (index < ids.lastIndex) {
-                    val below = ids[index + 1]
-                    ids[index + 1] = ids[index]
-                    ids[index] = below
-                    scope.launch {
-                        libraryRepository.reorderPlaylist(playlistId, ids).onFailure {
-                            toast(it.toUserMessage())
-                        }
-                    }
                 }
                 sheetSelection = null
             },

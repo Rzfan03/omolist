@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import com.omo.music.core.designsystem.components.CatalogListRow
 import com.omo.music.core.designsystem.components.GlassSearchBar
 import com.omo.music.core.designsystem.components.GlassTabBar
 import com.omo.music.core.designsystem.components.OmoEmptyState
+import com.omo.music.core.designsystem.components.OmoErrorState
 import com.omo.music.core.designsystem.components.OmoLoadingState
 import com.omo.music.core.designsystem.components.OmoSectionHeader
 import com.omo.music.core.designsystem.components.SongRow
@@ -49,6 +49,7 @@ import com.omo.music.domain.model.CatalogItem
 import com.omo.music.domain.model.ListeningHistoryEntry
 import com.omo.music.domain.model.Playlist
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun LibraryScreen(
@@ -74,7 +75,7 @@ fun LibraryScreen(
             onValueChange = onQueryChange,
             placeholder = "Search your library",
             onClear = onClearQuery,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.sm),
         )
         Spacer(Modifier.height(6.dp))
         GlassTabBar(
@@ -91,11 +92,17 @@ fun LibraryScreen(
                 onSelect = onSortChange,
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OmoSpacing.sm))
+        val error = state.error
         when {
+            error != null -> OmoErrorState(
+                title = "Could not load your library",
+                message = error,
+                modifier = Modifier.padding(top = OmoSpacing.xxl),
+            )
             state.isLoading -> OmoLoadingState(
                 message = "Loading your library...",
-                modifier = Modifier.padding(top = 48.dp),
+                modifier = Modifier.padding(top = OmoSpacing.huge),
             )
             state.selectedTab == LibraryTab.LIKED -> LikedTab(
                 songs = state.songs,
@@ -143,9 +150,9 @@ private fun LibrarySortBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = OmoSpacing.xl),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(OmoSpacing.xs),
     ) {
         Text(
             text = "Sort",
@@ -158,7 +165,7 @@ private fun LibrarySortBar(
                 modifier = Modifier
                     .clip(OmoShapes.pill)
                     .clickable(role = Role.RadioButton) { onSelect(option) }
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -169,7 +176,7 @@ private fun LibrarySortBar(
                     maxLines = 1,
                 )
                 if (isSelected) {
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(OmoSpacing.xs))
                     Icon(
                         imageVector = Icons.Rounded.ChevronRight,
                         contentDescription = "Selected sort order",
@@ -204,15 +211,15 @@ private fun LikedTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.lg, end = OmoSpacing.lg, bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xxs),
     ) {
         item(key = "count") {
             Text(
                 text = trackCountLabel(songs.size),
                 style = OmoTheme.typography.caption,
                 color = OmoTheme.colors.mutedText,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = OmoSpacing.xs, bottom = OmoSpacing.xs),
             )
         }
         itemsIndexed(
@@ -252,8 +259,8 @@ private fun PlaylistsTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.xl, end = OmoSpacing.xl, bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xxs),
     ) {
         item(key = "header") {
             OmoSectionHeader(
@@ -282,7 +289,7 @@ private fun PlaylistRow(
             .fillMaxWidth()
             .clip(OmoShapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = OmoSpacing.xs, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
@@ -292,7 +299,7 @@ private fun PlaylistRow(
             shape = OmoShapes.small,
             fallbackIcon = Icons.Rounded.QueueMusic,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(OmoSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = playlist.name,
@@ -336,15 +343,15 @@ private fun AlbumsTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.xl, end = OmoSpacing.xl, bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xxs),
     ) {
         item(key = "count") {
             Text(
                 text = if (albums.size == 1) "1 album" else "${albums.size} albums",
                 style = OmoTheme.typography.caption,
                 color = OmoTheme.colors.mutedText,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = OmoSpacing.xs, bottom = OmoSpacing.xs),
             )
         }
         itemsIndexed(
@@ -376,15 +383,15 @@ private fun ArtistsTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.xl, end = OmoSpacing.xl, bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xxs),
     ) {
         item(key = "count") {
             Text(
                 text = if (artists.size == 1) "1 artist" else "${artists.size} artists",
                 style = OmoTheme.typography.caption,
                 color = OmoTheme.colors.mutedText,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = OmoSpacing.xs, bottom = OmoSpacing.xs),
             )
         }
         itemsIndexed(
@@ -420,25 +427,31 @@ private fun HistoryTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.lg, end = OmoSpacing.lg, bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xxs),
     ) {
         item(key = "count") {
             Text(
                 text = if (history.size == 1) "1 recent play" else "${history.size} recent plays",
                 style = OmoTheme.typography.caption,
                 color = OmoTheme.colors.mutedText,
-                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = OmoSpacing.xs, bottom = OmoSpacing.xs),
             )
         }
         itemsIndexed(
             items = history,
             key = { index, entry -> "history:${entry.id}:$index" },
         ) { index, entry ->
-            val songIndex = allHistorySongs.indexOfFirst { it.id == entry.song.id }.coerceAtLeast(0)
+            val songIndex = allHistorySongs.indexOfFirst { it.id == entry.song.id }
             SongRow(
                 song = entry.song,
-                onClick = { onPlaySongs(allHistorySongs, songIndex) },
+                onClick = {
+                    if (songIndex >= 0) {
+                        onPlaySongs(allHistorySongs, songIndex)
+                    } else {
+                        onPlaySongs(listOf(entry.song), 0)
+                    }
+                },
                 isPlaying = entry.song.id == playingSongId,
                 trailingText = relativePlayedLabel(entry.playedAt, nowMs),
                 onMore = { onSongMore(entry.song) },
@@ -461,6 +474,6 @@ private fun LibraryEmptyState(
         message = message,
         actionLabel = actionLabel,
         onAction = onAction,
-        modifier = Modifier.padding(top = 32.dp),
+        modifier = Modifier.padding(top = OmoSpacing.xxxl),
     )
 }

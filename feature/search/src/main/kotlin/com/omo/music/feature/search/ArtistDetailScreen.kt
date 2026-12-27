@@ -42,6 +42,7 @@ import com.omo.music.domain.model.RemotePlaylist
 import com.omo.music.domain.model.Song
 import com.omo.music.domain.repository.LibraryRepository
 import com.omo.music.domain.repository.MusicRepository
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun ArtistDetailScreen(
@@ -65,13 +66,13 @@ fun ArtistDetailScreen(
         when (state) {
             LoadState.Loading -> OmoLoadingState(
                 message = "Loading artist...",
-                modifier = Modifier.padding(top = 48.dp),
+                modifier = Modifier.padding(top = OmoSpacing.huge),
             )
             is LoadState.Error -> OmoErrorState(
                 title = "Could not load this artist",
                 message = state.message,
                 onRetry = onRetry,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = OmoSpacing.xxl),
             )
             is LoadState.Ready -> {
                 val detail = state.data
@@ -79,8 +80,8 @@ fun ArtistDetailScreen(
                 val topSongs = detail.topSongs
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(bottom = OmoSpacing.xxl),
+                    verticalArrangement = Arrangement.spacedBy(OmoSpacing.xs),
                 ) {
                     item(key = "header") {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -96,7 +97,7 @@ fun ArtistDetailScreen(
                                     text = description,
                                     style = OmoTheme.typography.bodySmall,
                                     color = colors.secondaryText,
-                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.xs),
                                     maxLines = 6,
                                 )
                             }
@@ -112,7 +113,7 @@ fun ArtistDetailScreen(
                         item(key = "top_header") {
                             OmoSectionHeader(
                                 title = "Top songs",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = 6.dp),
                             )
                         }
                         itemsIndexed(
@@ -125,7 +126,7 @@ fun ArtistDetailScreen(
                                 isPlaying = song.id == playingSongId,
                                 leadingText = "${index + 1}",
                                 onMore = { onSongMore(song) },
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = OmoSpacing.lg),
                             )
                         }
                     }
@@ -177,12 +178,12 @@ internal fun CatalogShelf(
         Spacer(Modifier.height(10.dp))
         OmoSectionHeader(
             title = title,
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = OmoSpacing.xl),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OmoSpacing.sm))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = OmoSpacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(OmoSpacing.md),
         ) {
             itemsIndexed(
                 items = items,
@@ -200,7 +201,7 @@ internal fun CatalogShelf(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(OmoSpacing.xs))
     }
 }
 

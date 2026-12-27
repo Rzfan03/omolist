@@ -31,6 +31,7 @@ import com.omo.music.domain.model.AppSettings
 import com.omo.music.domain.model.AudioQuality
 import com.omo.music.domain.model.ThemeMode
 import kotlin.math.roundToInt
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun SettingsScreen(
@@ -60,8 +61,8 @@ fun SettingsScreen(
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(start = OmoSpacing.xl, end = OmoSpacing.xl, bottom = OmoSpacing.xxxl),
+            verticalArrangement = Arrangement.spacedBy(OmoSpacing.lg),
         ) {
             item(key = "appearance") {
                 SettingsSection(title = "Appearance") {
@@ -70,7 +71,7 @@ fun SettingsScreen(
                         style = OmoTheme.typography.titleSmall,
                         color = colors.primaryText,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(OmoSpacing.sm))
                     GlassTabBar(
                         tabs = themeModes.map { it.label },
                         selectedIndex = themeModes.indexOf(settings.themeMode),
@@ -79,7 +80,7 @@ fun SettingsScreen(
                         horizontalPadding = 0.dp,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(OmoSpacing.sm))
                 }
             }
 
@@ -96,7 +97,7 @@ fun SettingsScreen(
                         onCheckedChange = onBlurEnabledChange,
                         enabled = glass.blurSupported,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(OmoSpacing.xs))
                     val effectiveRadius = blurPreviewRadius.coerceIn(0f, GlassConfig.MAX_BLUR_DP)
                     Text(
                         text = "Blur radius: ${effectiveRadius.roundToInt()} dp",
@@ -140,7 +141,7 @@ fun SettingsScreen(
                         style = OmoTheme.typography.titleSmall,
                         color = colors.primaryText,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(OmoSpacing.xs))
                     Text(
                         text = "Steers which audio stream OMO prefers when YouTube Music offers several. Higher quality uses more data.",
                         style = OmoTheme.typography.bodySmall,
@@ -165,19 +166,19 @@ fun SettingsScreen(
                         style = OmoTheme.typography.titleSmall,
                         color = colors.primaryText,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(OmoSpacing.sm))
                     Text(
                         text = "OMO is a local-first music player. Your profile, playlists, liked songs, history and preferences stay on this device.",
                         style = OmoTheme.typography.bodySmall,
                         color = colors.secondaryText,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(OmoSpacing.sm))
                     Text(
                         text = "Music metadata and streams come from YouTube Music. OMO is not affiliated with YouTube or Google. The YouTube Music client is adapted from Metrolist and used under the GNU General Public License v3.0. OMO itself is released under GPL-3.0.",
                         style = OmoTheme.typography.bodySmall,
                         color = colors.secondaryText,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(OmoSpacing.sm))
                     Text(
                         text = "A username only names a local profile. It is not a password and does not protect your data.",
                         style = OmoTheme.typography.caption,
@@ -200,11 +201,11 @@ private fun SettingsSection(
             text = title,
             style = OmoTheme.typography.labelLarge,
             color = colors.secondaryText,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = OmoSpacing.xs, bottom = OmoSpacing.sm),
         )
         GlassPanel(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = OmoSpacing.lg, vertical = 14.dp),
         ) {
             content()
         }
@@ -244,7 +245,7 @@ private fun SettingsToggleRow(
                 color = if (enabled) colors.secondaryText else colors.mutedText,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(OmoSpacing.md))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

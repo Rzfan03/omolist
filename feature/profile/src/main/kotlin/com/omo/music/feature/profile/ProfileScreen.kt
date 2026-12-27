@@ -36,6 +36,7 @@ import com.omo.music.core.designsystem.components.PlaylistCard
 import com.omo.music.core.designsystem.components.SongRow
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * Profile page: banner, avatar, identity, playlists and liked music. Both content sections read
@@ -55,28 +56,29 @@ fun ProfileScreen(
 ) {
     val colors = OmoTheme.colors
     val profile = state.profile
+    val error = state.error
     when {
         state.isLoading && profile == null -> OmoLoadingState(
             message = "Loading your profile...",
             modifier = modifier.padding(top = 64.dp),
         )
-        state.error != null && profile == null -> OmoErrorState(
+        error != null && profile == null -> OmoErrorState(
             title = "Could not load your profile",
-            message = state.error,
-            modifier = modifier.padding(top = 48.dp),
+            message = error,
+            modifier = modifier.padding(top = OmoSpacing.huge),
         )
         profile != null -> {
             val likedSongs = state.likedSongs
             LazyColumn(
                 modifier = modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(top = OmoSpacing.sm, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(OmoSpacing.xl),
             ) {
                 item(key = "header") {
                     GlassProfileHeader(
                         profile = profile,
                         onEditProfile = onEditProfile,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(horizontal = OmoSpacing.xl),
                     )
                 }
                 item(key = "playlists") {
@@ -87,7 +89,7 @@ fun ProfileScreen(
                         },
                         actionLabel = if (state.playlists.isEmpty()) null else "See all",
                         onAction = if (state.playlists.isEmpty()) null else onOpenLibrary,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(horizontal = OmoSpacing.xl),
                     ) {
                         if (state.playlists.isEmpty()) {
                             InlineEmptyCard(
@@ -97,7 +99,7 @@ fun ProfileScreen(
                         } else {
                             LazyRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(OmoSpacing.md),
                             ) {
                                 itemsIndexed(
                                     items = state.playlists,
@@ -120,7 +122,7 @@ fun ProfileScreen(
                         },
                         actionLabel = if (likedSongs.isEmpty()) null else "See all",
                         onAction = if (likedSongs.isEmpty()) null else onOpenLibrary,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(horizontal = OmoSpacing.xl),
                     ) {
                         if (likedSongs.isEmpty()) {
                             InlineEmptyCard(
@@ -130,7 +132,7 @@ fun ProfileScreen(
                         } else {
                             GlassPanel(
                                 modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                contentPadding = PaddingValues(horizontal = OmoSpacing.sm, vertical = 6.dp),
                             ) {
                                 likedSongs.take(5).forEachIndexed { index, song ->
                                     SongRow(
@@ -144,7 +146,7 @@ fun ProfileScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 4.dp),
+                                            .padding(top = OmoSpacing.xs),
                                         horizontalArrangement = Arrangement.Center,
                                     ) {
                                         GlassButton(
@@ -162,7 +164,7 @@ fun ProfileScreen(
                     GlassPanel(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = OmoSpacing.xl),
                     ) {
                         Text(
                             text = "Local profile",
@@ -191,7 +193,7 @@ fun ProfileScreen(
             icon = Icons.Rounded.Info,
             title = "No profile on this device",
             message = "Create a username to set up your local profile.",
-            modifier = modifier.padding(top = 48.dp),
+            modifier = modifier.padding(top = OmoSpacing.huge),
         )
     }
 }
@@ -205,14 +207,14 @@ private fun InlineEmptyCard(
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         shape = OmoTheme.shapes.medium,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(OmoSpacing.lg),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = colors.mutedText,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = OmoSpacing.xxs),
             )
             Spacer(Modifier.width(10.dp))
             Text(

@@ -24,6 +24,7 @@ import com.omo.music.core.designsystem.components.Artwork
 import com.omo.music.core.designsystem.components.GlassButton
 import com.omo.music.core.designsystem.components.GlassButtonStyle
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 internal fun DetailHeader(
@@ -39,7 +40,7 @@ internal fun DetailHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
@@ -49,7 +50,7 @@ internal fun DetailHeader(
             shape = shape,
             fallbackIcon = fallbackIcon,
         )
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(OmoSpacing.lg))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -59,7 +60,7 @@ internal fun DetailHeader(
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(OmoSpacing.xs))
                 Text(
                     text = subtitle,
                     style = OmoTheme.typography.bodyMedium,
@@ -69,7 +70,7 @@ internal fun DetailHeader(
                 )
             }
             if (!secondaryLine.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(OmoSpacing.xxs))
                 Text(
                     text = secondaryLine,
                     style = OmoTheme.typography.caption,
@@ -92,8 +93,8 @@ internal fun DetailPlayButtons(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(OmoSpacing.md),
     ) {
         GlassButton(
             text = "Play",

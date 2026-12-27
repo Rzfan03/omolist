@@ -37,6 +37,7 @@ import com.omo.music.core.designsystem.components.OmoErrorState
 import com.omo.music.core.designsystem.components.OmoLoadingState
 import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * Edit profile screen. Image picks are only staged in memory here; nothing touches managed storage
@@ -67,25 +68,25 @@ fun EditProfileScreen(
         when {
             state.isLoading -> OmoLoadingState(
                 message = "Loading your profile...",
-                modifier = Modifier.padding(top = 48.dp),
+                modifier = Modifier.padding(top = OmoSpacing.huge),
             )
             state.profile == null -> OmoErrorState(
                 title = "Could not load your profile",
                 message = state.error ?: "No local profile found.",
                 onRetry = onRetry,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = OmoSpacing.xxl),
             )
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(bottom = OmoSpacing.xxxl),
+                verticalArrangement = Arrangement.spacedBy(OmoSpacing.lg),
             ) {
                 item(key = "images") {
                     GlassPanel(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        contentPadding = PaddingValues(16.dp),
+                            .padding(horizontal = OmoSpacing.xl),
+                        contentPadding = PaddingValues(OmoSpacing.lg),
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
                             Box(
@@ -114,7 +115,7 @@ fun EditProfileScreen(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(start = 16.dp)
+                                    .padding(start = OmoSpacing.lg)
                                     .size(88.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -143,10 +144,10 @@ fun EditProfileScreen(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(OmoSpacing.md))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(OmoSpacing.sm),
                         ) {
                             GlassButton(
                                 text = "Change banner",
@@ -163,10 +164,10 @@ fun EditProfileScreen(
                                 modifier = Modifier.weight(0.6f),
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(OmoSpacing.sm))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(OmoSpacing.sm),
                         ) {
                             GlassButton(
                                 text = "Change photo",
@@ -183,7 +184,7 @@ fun EditProfileScreen(
                                 modifier = Modifier.weight(0.6f),
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(OmoSpacing.md))
                         Text(
                             text = "Banner supports animated GIF, JPEG, PNG, or WebP up to 25 MB. Profile photo supports JPEG, PNG, or WebP up to 25 MB. Images are copied into the app's private storage.",
                             style = OmoTheme.typography.caption,
@@ -196,7 +197,7 @@ fun EditProfileScreen(
                         GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = OmoSpacing.xl),
                             shape = OmoShapes.medium,
                             strong = true,
                             contentPadding = PaddingValues(14.dp),
@@ -213,14 +214,14 @@ fun EditProfileScreen(
                     GlassPanel(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = OmoSpacing.xl),
                     ) {
                         Text(
                             text = "Profile details",
                             style = OmoTheme.typography.titleMedium,
                             color = colors.primaryText,
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(OmoSpacing.md))
                         GlassTextField(
                             value = state.displayName,
                             onValueChange = onDisplayNameChange,
@@ -249,20 +250,20 @@ fun EditProfileScreen(
                     GlassPanel(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = OmoSpacing.xl),
                     ) {
                         Text(
                             text = "Username",
                             style = OmoTheme.typography.titleMedium,
                             color = colors.primaryText,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(OmoSpacing.xs))
                         Text(
                             text = "Changing your username is separate from other edits. Uniqueness is checked on save.",
                             style = OmoTheme.typography.bodySmall,
                             color = colors.secondaryText,
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(OmoSpacing.md))
                         GlassTextField(
                             value = state.username,
                             onValueChange = onUsernameChange,
@@ -279,7 +280,7 @@ fun EditProfileScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = OmoSpacing.xl),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         GlassButton(

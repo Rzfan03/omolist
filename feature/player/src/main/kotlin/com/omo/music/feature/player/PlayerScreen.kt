@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicOff
@@ -39,24 +39,32 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.omo.music.core.common.formatDurationMs
 import com.omo.music.core.designsystem.components.Artwork
 import com.omo.music.core.designsystem.components.ArtworkBackdrop
 import com.omo.music.core.designsystem.components.GlassBottomSheet
+import com.omo.music.core.designsystem.components.GlassButton
+import com.omo.music.core.designsystem.components.GlassButtonStyle
 import com.omo.music.core.designsystem.components.GlassCard
 import com.omo.music.core.designsystem.components.GlassIconButton
 import com.omo.music.core.designsystem.components.GlassSlider
@@ -68,6 +76,7 @@ import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.core.playback.PlaybackUiState
 import com.omo.music.core.playback.RepeatMode
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * Full player. Artwork supplies the atmosphere through a single blurred backdrop layer; every
@@ -202,7 +211,7 @@ private fun PlayerControlsCard(
         modifier = Modifier
             .fillMaxWidth()
             .glass(shape = OmoShapes.extraLarge, strong = true)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = OmoSpacing.lg, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -230,7 +239,7 @@ private fun PlayerControlsCard(
                 tint = if (isFavorite) colors.accent else colors.primaryText,
             )
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(OmoSpacing.xxs))
         GlassSlider(
             value = progress,
             onValueChange = { scrub = it },
@@ -272,21 +281,19 @@ private fun PlayerControlsCard(
                         color = colors.error,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = onDismissError) {
-                        Text(
-                            text = "Dismiss",
-                            style = OmoTheme.typography.labelLarge,
-                            color = colors.accent,
-                        )
-                    }
+                    Spacer(Modifier.width(OmoSpacing.sm))
+                    GlassButton(
+                        text = "Dismiss",
+                        onClick = onDismissError,
+                        style = GlassButtonStyle.Secondary,
+                    )
                 }
             }
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = OmoSpacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -360,11 +367,33 @@ private fun QueueSheet(
     onClearQueue: () -> Unit,
 ) {
     val colors = OmoTheme.colors
+    val density = LocalDensity.current
+    val rowHeight = 64.dp
+    val rowHeightPx = with(density) { rowHeight.toPx() }
+    val queueKeys = remember(queue) {
+        val counts = mutableMapOf<String, Int>()
+        queue.map { song ->
+            val occurrence = counts.getOrDefault(song.id, 0)
+            counts[song.id] = occurrence + 1
+            "${song.id}#$occurrence"
+        }
+    }
+    var draggingKey by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(0f) }
+    val latestKeys = rememberUpdatedState(queueKeys)
+    val latestMove = rememberUpdatedState(onMoveInQueue)
+    val listState = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        if (queue.isNotEmpty()) {
+            listState.scrollToItem(currentIndex.coerceIn(0, queue.lastIndex))
+        }
+    }
+
     GlassBottomSheet(onDismissRequest = onDismiss) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 8.dp),
+                .padding(top = OmoSpacing.xs, bottom = OmoSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -380,13 +409,11 @@ private fun QueueSheet(
                 )
             }
             if (queue.isNotEmpty()) {
-                TextButton(onClick = onClearQueue) {
-                    Text(
-                        text = "Clear queue",
-                        style = OmoTheme.typography.labelLarge,
-                        color = colors.secondaryText,
-                    )
-                }
+                GlassButton(
+                    text = "Clear queue",
+                    onClick = onClearQueue,
+                    style = GlassButtonStyle.Secondary,
+                )
             }
         }
         if (queue.isEmpty()) {
@@ -394,24 +421,33 @@ private fun QueueSheet(
                 text = "The queue is empty. Play a song or use a track menu to add songs to the queue.",
                 style = OmoTheme.typography.bodyMedium,
                 color = colors.secondaryText,
-                modifier = Modifier.padding(vertical = 12.dp),
+                modifier = Modifier.padding(vertical = OmoSpacing.md),
             )
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp),
-                contentPadding = PaddingValues(bottom = 8.dp),
+                contentPadding = PaddingValues(bottom = OmoSpacing.sm),
             ) {
                 itemsIndexed(
                     items = queue,
-                    key = { index, song -> "queue:${song.id}:$index" },
+                    key = { index, _ -> queueKeys.getOrElse(index) { "queue:$index" } },
                 ) { index, song ->
+                    val itemKey = queueKeys.getOrElse(index) { "queue:$index" }
                     val isCurrent = index == currentIndex
+                    val isDragging = itemKey == draggingKey
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 2.dp),
+                            .height(rowHeight)
+                            .animateItem()
+                            .zIndex(if (isDragging) 1f else 0f)
+                            .graphicsLayer {
+                                translationY = if (isDragging) dragOffset else 0f
+                            }
+                            .padding(vertical = OmoSpacing.xxs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
@@ -454,28 +490,61 @@ private fun QueueSheet(
                                 )
                             }
                         }
-                        GlassIconButton(
-                            icon = Icons.Rounded.ArrowUpward,
-                            contentDescription = "Move ${song.title} up in queue",
-                            onClick = { onMoveInQueue(index, index - 1) },
-                            enabled = index > 0,
-                            container = false,
-                            size = 40.dp,
-                        )
-                        GlassIconButton(
-                            icon = Icons.Rounded.ArrowDownward,
-                            contentDescription = "Move ${song.title} down in queue",
-                            onClick = { onMoveInQueue(index, index + 1) },
-                            enabled = index < queue.lastIndex,
-                            container = false,
-                            size = 40.dp,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .pointerInput(itemKey) {
+                                    var dragIndex = -1
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            dragIndex = latestKeys.value.indexOf(itemKey)
+                                            draggingKey = itemKey
+                                            dragOffset = 0f
+                                        },
+                                        onDragEnd = {
+                                            dragIndex = -1
+                                            draggingKey = null
+                                            dragOffset = 0f
+                                        },
+                                        onDragCancel = {
+                                            dragIndex = -1
+                                            draggingKey = null
+                                            dragOffset = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffset += dragAmount.y
+                                            val keys = latestKeys.value
+                                            val from = if (dragIndex in keys.indices) dragIndex else keys.indexOf(itemKey)
+                                            if (from >= 0) {
+                                                if (dragOffset > rowHeightPx * 0.5f && from < keys.lastIndex) {
+                                                    latestMove.value(from, from + 1)
+                                                    dragIndex = from + 1
+                                                    dragOffset -= rowHeightPx
+                                                } else if (dragOffset < -rowHeightPx * 0.5f && from > 0) {
+                                                    latestMove.value(from, from - 1)
+                                                    dragIndex = from - 1
+                                                    dragOffset += rowHeightPx
+                                                }
+                                            }
+                                        },
+                                    )
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = "Drag ${song.title} to reorder the queue",
+                                tint = if (isDragging) colors.accent else colors.secondaryText,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
                         GlassIconButton(
                             icon = Icons.Rounded.Close,
                             contentDescription = "Remove ${song.title} from queue",
                             onClick = { onRemoveFromQueue(index) },
                             container = false,
-                            size = 40.dp,
+                            size = 44.dp,
                         )
                     }
                 }

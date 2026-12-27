@@ -44,6 +44,7 @@ data class LibraryUiState(
     val artists: List<Artist> = emptyList(),
     val history: List<ListeningHistoryEntry> = emptyList(),
     val isLoading: Boolean = true,
+    val error: String? = null,
 ) {
     val isFiltering: Boolean get() = query.isNotBlank()
     val sortOptions: List<LibrarySort> get() = sortOptionsFor(selectedTab)

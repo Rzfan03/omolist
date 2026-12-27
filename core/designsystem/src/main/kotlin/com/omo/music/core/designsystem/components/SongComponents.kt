@@ -40,6 +40,7 @@ import com.omo.music.domain.model.Album
 import com.omo.music.domain.model.CatalogItem
 import com.omo.music.domain.model.Playlist
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun SongRow(
@@ -57,7 +58,7 @@ fun SongRow(
             .fillMaxWidth()
             .clip(OmoShapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = OmoSpacing.xs, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingText != null) {
@@ -97,7 +98,7 @@ fun SongRow(
                 }
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(OmoSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
@@ -116,7 +117,7 @@ fun SongRow(
         }
         val trailing = trailingText ?: formatDurationMs(song.duration).takeIf { it != "--:--" }
         if (trailing != null) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OmoSpacing.sm))
             Text(
                 text = trailing,
                 style = OmoTheme.typography.caption,
@@ -187,7 +188,7 @@ fun CatalogCard(
             .width(width)
             .clip(OmoShapes.large)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(bottom = 4.dp),
+            .padding(bottom = OmoSpacing.xs),
     ) {
         Artwork(
             url = visuals.artworkUrl,
@@ -198,7 +199,7 @@ fun CatalogCard(
             shape = visuals.shape,
             fallbackIcon = visuals.fallbackIcon,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OmoSpacing.sm))
         Text(
             text = visuals.title,
             style = OmoTheme.typography.titleSmall,
@@ -229,7 +230,7 @@ fun CatalogListRow(
             .fillMaxWidth()
             .clip(OmoShapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = OmoSpacing.xs, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
@@ -239,7 +240,7 @@ fun CatalogListRow(
             shape = if (item is CatalogItem.ArtistItem) CircleShape else OmoShapes.small,
             fallbackIcon = visuals.fallbackIcon,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(OmoSpacing.md))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = visuals.title,
@@ -278,7 +279,7 @@ fun PlaylistCard(
             .width(width)
             .clip(OmoShapes.large)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(bottom = 4.dp),
+            .padding(bottom = OmoSpacing.xs),
     ) {
         Artwork(
             url = playlist.artworkUri,
@@ -289,7 +290,7 @@ fun PlaylistCard(
             shape = OmoShapes.large,
             fallbackIcon = Icons.Rounded.QueueMusic,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OmoSpacing.sm))
         Text(
             text = playlist.name,
             style = OmoTheme.typography.titleSmall,

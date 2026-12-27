@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.UserProfile
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * Profile header: banner first (GIF or static image, or a branded fallback), then the overlapping
@@ -80,7 +81,7 @@ fun GlassProfileHeader(
                     .size(96.dp)
                     .clip(CircleShape)
                     .background(colors.background)
-                    .padding(4.dp)
+                    .padding(OmoSpacing.xs)
                     .clip(CircleShape)
                     .background(colors.surfaceHigh),
                 contentAlignment = Alignment.Center,
@@ -107,7 +108,7 @@ fun GlassProfileHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 54.dp)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = OmoSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val displayName = profile.displayName?.takeIf { it.isNotBlank() }
@@ -120,7 +121,7 @@ fun GlassProfileHeader(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(OmoSpacing.xxs))
                 Text(
                     text = "@${profile.username}",
                     style = OmoTheme.typography.bodyMedium,
@@ -140,7 +141,7 @@ fun GlassProfileHeader(
             }
             val bio = profile.bio?.takeIf { it.isNotBlank() }
             if (bio != null) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(OmoSpacing.sm))
                 Text(
                     text = bio,
                     style = OmoTheme.typography.bodyMedium,
@@ -150,14 +151,14 @@ fun GlassProfileHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(OmoSpacing.lg))
             GlassButton(
                 text = "Edit profile",
                 onClick = onEditProfile,
                 icon = Icons.Rounded.Edit,
                 style = GlassButtonStyle.Secondary,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(OmoSpacing.xl))
         }
     }
 }
@@ -178,7 +179,7 @@ fun GlassProfileSection(
             actionLabel = actionLabel,
             onAction = onAction,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OmoSpacing.sm))
         content()
     }
 }
@@ -195,7 +196,7 @@ fun OmoSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .padding(vertical = OmoSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

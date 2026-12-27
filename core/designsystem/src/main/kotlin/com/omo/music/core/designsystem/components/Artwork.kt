@@ -131,9 +131,7 @@ fun ArtworkBackdrop(
 fun GlassBannerPlaceholder(modifier: Modifier = Modifier) {
     val colors = OmoTheme.colors
     Box(
-        modifier = modifier.background(
-            Brush.linearGradient(listOf(colors.surfaceHigh, colors.surface, colors.background))
-        ),
+        modifier = modifier.background(colors.surface),
         contentAlignment = Alignment.Center,
     ) {
         OmoLogoMark(

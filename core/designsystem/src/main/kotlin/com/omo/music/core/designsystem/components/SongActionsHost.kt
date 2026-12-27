@@ -49,6 +49,7 @@ import com.omo.music.domain.model.Playlist
 import com.omo.music.domain.model.Song
 import com.omo.music.domain.repository.LibraryRepository
 import kotlinx.coroutines.launch
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * Drop-in host for the song overflow menu. Screens only keep `selectedSong`; this composable wires
@@ -166,7 +167,7 @@ fun SongActionsSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 10.dp),
+                .padding(top = OmoSpacing.sm, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(
@@ -175,7 +176,7 @@ fun SongActionsSheet(
                 modifier = Modifier.size(52.dp),
                 shape = OmoShapes.small,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(OmoSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
@@ -230,7 +231,7 @@ fun AddToPlaylistSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 4.dp, bottom = 10.dp),
+                .padding(top = OmoSpacing.xs, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -240,7 +241,7 @@ fun AddToPlaylistSheet(
                     onClick = onBack,
                     container = false,
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(OmoSpacing.xs))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -271,7 +272,7 @@ fun AddToPlaylistSheet(
                             .heightIn(min = 56.dp)
                             .clip(OmoShapes.medium)
                             .clickable(role = Role.Button) { onSelectPlaylist(playlist) }
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                            .padding(horizontal = OmoSpacing.xs, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Artwork(
@@ -281,7 +282,7 @@ fun AddToPlaylistSheet(
                             shape = OmoShapes.small,
                             fallbackIcon = Icons.Rounded.QueueMusic,
                         )
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(OmoSpacing.md))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = playlist.name,
@@ -305,7 +306,7 @@ fun AddToPlaylistSheet(
                 text = "No playlists yet. Create one to start collecting tracks.",
                 style = OmoTheme.typography.bodyMedium,
                 color = colors.secondaryText,
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = OmoSpacing.sm),
             )
         }
         if (creating) {
@@ -317,7 +318,7 @@ fun AddToPlaylistSheet(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(OmoSpacing.md))
             Row(modifier = Modifier.fillMaxWidth()) {
                 GlassButton(
                     text = "Cancel",

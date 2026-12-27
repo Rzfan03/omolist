@@ -40,6 +40,7 @@ import com.omo.music.domain.model.CatalogItem
 import com.omo.music.domain.model.Song
 import com.omo.music.domain.repository.LibraryRepository
 import com.omo.music.domain.repository.MusicRepository
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun AlbumDetailScreen(
@@ -62,21 +63,21 @@ fun AlbumDetailScreen(
         when (state) {
             LoadState.Loading -> OmoLoadingState(
                 message = "Loading album...",
-                modifier = Modifier.padding(top = 48.dp),
+                modifier = Modifier.padding(top = OmoSpacing.huge),
             )
             is LoadState.Error -> OmoErrorState(
                 title = "Could not load this album",
                 message = state.message,
                 onRetry = onRetry,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = OmoSpacing.xxl),
             )
             is LoadState.Ready -> {
                 val detail = state.data
                 val album = detail.album
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(bottom = OmoSpacing.xxl),
+                    verticalArrangement = Arrangement.spacedBy(OmoSpacing.xs),
                 ) {
                     item(key = "header") {
                         DetailHeader(
@@ -97,15 +98,15 @@ fun AlbumDetailScreen(
                     if (detail.otherVersions.isNotEmpty()) {
                         item(key = "other_versions") {
                             Column {
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(OmoSpacing.sm))
                                 OmoSectionHeader(
                                     title = "Other versions",
-                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    modifier = Modifier.padding(horizontal = OmoSpacing.xl),
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(OmoSpacing.sm))
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 20.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    contentPadding = PaddingValues(horizontal = OmoSpacing.xl),
+                                    horizontalArrangement = Arrangement.spacedBy(OmoSpacing.md),
                                 ) {
                                     itemsIndexed(
                                         items = detail.otherVersions,
@@ -117,14 +118,14 @@ fun AlbumDetailScreen(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(OmoSpacing.sm))
                             }
                         }
                     }
                     item(key = "tracks_header") {
                         OmoSectionHeader(
                             title = "Tracks",
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = 6.dp),
                         )
                     }
                     if (detail.songs.isEmpty()) {
@@ -146,19 +147,19 @@ fun AlbumDetailScreen(
                                 isPlaying = song.id == playingSongId,
                                 leadingText = "${index + 1}",
                                 onMore = { onSongMore(song) },
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = OmoSpacing.lg),
                             )
                         }
                     }
                     if (album.artistId != null) {
                         item(key = "artist_link") {
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(OmoSpacing.sm))
                             OmoSectionHeader(
                                 title = "Artist",
                                 subtitle = album.artistName,
                                 actionLabel = "View artist",
                                 onAction = { album.artistId?.let(onArtistClick) },
-                                modifier = Modifier.padding(horizontal = 20.dp),
+                                modifier = Modifier.padding(horizontal = OmoSpacing.xl),
                             )
                         }
                     }

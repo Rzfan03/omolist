@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun GlassTopBar(
@@ -63,7 +64,7 @@ fun GlassTopBar(
             .fillMaxWidth()
             .statusBarsPadding()
             .heightIn(min = 60.dp)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = OmoSpacing.md, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -73,11 +74,11 @@ fun GlassTopBar(
                 onClick = onBack,
                 container = false,
             )
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(OmoSpacing.xs))
         } else if (showBrandMark) {
             OmoLogoMark(
                 modifier = Modifier
-                    .padding(start = 8.dp)
+                    .padding(start = OmoSpacing.sm)
                     .size(28.dp),
                 tint = colors.primaryText,
             )
@@ -123,9 +124,9 @@ fun GlassNavigationBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.sm)
             .glass(shape = OmoShapes.extraLarge, strong = true, elevation = 12.dp)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = OmoSpacing.sm, vertical = OmoSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
@@ -145,7 +146,7 @@ fun GlassNavigationBar(
                         role = Role.Tab,
                         onClick = { onSelect(index) },
                     )
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = OmoSpacing.sm),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
@@ -154,7 +155,7 @@ fun GlassNavigationBar(
                     tint = if (selected) colors.accent else colors.secondaryText,
                     modifier = Modifier.size(24.dp),
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(OmoSpacing.xxs))
                 Text(
                     text = item.label,
                     style = OmoTheme.typography.labelMedium,
@@ -186,7 +187,7 @@ fun GlassTabBar(
             .fillMaxWidth()
             .then(rowModifier)
             .padding(horizontal = horizontalPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(OmoSpacing.sm),
     ) {
         tabs.forEachIndexed { index, label ->
             val selected = index == selectedIndex
@@ -201,7 +202,7 @@ fun GlassTabBar(
                     .then(containerModifier)
                     .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
                     .heightIn(min = 44.dp)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = OmoSpacing.md),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -232,7 +233,7 @@ fun GlassSearchBar(
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .glass(shape = OmoShapes.pill, strong = true)
-            .padding(start = 16.dp, end = 4.dp),
+            .padding(start = OmoSpacing.lg, end = OmoSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -276,7 +277,7 @@ fun GlassSearchBar(
                 )
             }
         } else {
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(OmoSpacing.md))
         }
     }
 }
@@ -304,7 +305,7 @@ fun GlassMiniPlayer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                .padding(start = 10.dp, end = 6.dp, top = OmoSpacing.sm, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(
@@ -313,7 +314,7 @@ fun GlassMiniPlayer(
                 modifier = Modifier.size(44.dp),
                 shape = OmoShapes.small,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(OmoSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
@@ -360,6 +361,6 @@ fun GlassMiniPlayer(
                     .background(colors.accent),
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(OmoSpacing.sm))
     }
 }

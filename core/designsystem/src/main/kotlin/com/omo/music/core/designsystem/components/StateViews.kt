@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /** Common loading / ready / error envelope for screens that depend on one source of data. */
 sealed interface LoadState<out T> {
@@ -36,7 +37,7 @@ fun OmoLoadingState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(OmoSpacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -45,7 +46,7 @@ fun OmoLoadingState(
             color = colors.accent,
             strokeWidth = 2.5.dp,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(OmoSpacing.lg))
         Text(
             text = message,
             style = OmoTheme.typography.bodyMedium,
@@ -67,7 +68,7 @@ fun OmoErrorState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(OmoSpacing.xxxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -115,7 +116,7 @@ fun OmoEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(horizontal = OmoSpacing.xxl, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -125,7 +126,7 @@ fun OmoEmptyState(
             tint = colors.mutedText,
             modifier = Modifier.size(36.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(OmoSpacing.md))
         Text(
             text = title,
             style = OmoTheme.typography.titleMedium,
@@ -140,7 +141,7 @@ fun OmoEmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(OmoSpacing.lg))
             GlassButton(
                 text = actionLabel,
                 onClick = onAction,

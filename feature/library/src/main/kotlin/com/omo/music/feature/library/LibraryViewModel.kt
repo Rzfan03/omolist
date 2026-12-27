@@ -2,6 +2,7 @@ package com.omo.music.feature.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.omo.music.core.common.toUserMessage
 import com.omo.music.domain.model.Album
 import com.omo.music.domain.model.Artist
 import com.omo.music.domain.model.ListeningHistoryEntry
@@ -11,6 +12,7 @@ import com.omo.music.domain.repository.LibraryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
@@ -47,6 +49,8 @@ class LibraryViewModel(
         libraryRepository.observeHistory(limit = 100),
     ) { currentPrefs, data, history ->
         buildState(currentPrefs, data, history)
+    }.catch { error ->
+        emit(LibraryUiState(isLoading = false, error = error.toUserMessage()))
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),

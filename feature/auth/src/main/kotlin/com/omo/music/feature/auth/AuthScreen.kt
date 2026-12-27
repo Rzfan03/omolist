@@ -25,17 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.omo.music.core.designsystem.components.GlassButton
 import com.omo.music.core.designsystem.components.GlassCard
 import com.omo.music.core.designsystem.components.GlassPanel
 import com.omo.music.core.designsystem.components.GlassTextField
 import com.omo.music.core.designsystem.components.OmoLogoMark
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 data class LoginUiState(
     val username: String = "",
@@ -61,22 +60,13 @@ fun AuthScreen(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(colors.surfaceHigh, colors.background, colors.background)
-                    )
-                ),
-        )
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .padding(horizontal = OmoSpacing.xxl, vertical = OmoSpacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(36.dp))
@@ -89,7 +79,6 @@ fun AuthScreen(
                 text = "OMO",
                 style = OmoTheme.typography.headlineLarge,
                 color = colors.primaryText,
-                letterSpacing = 6.sp,
             )
             Spacer(Modifier.height(10.dp))
             Text(
@@ -98,7 +87,7 @@ fun AuthScreen(
                 color = colors.primaryText,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(OmoSpacing.sm))
             Text(
                 text = "Choose a username for your local profile. You can start listening right after this step.",
                 style = OmoTheme.typography.bodyMedium,
@@ -134,7 +123,7 @@ fun AuthScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(OmoSpacing.lg))
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = OmoTheme.shapes.medium,
@@ -157,14 +146,14 @@ fun AuthScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(OmoSpacing.xxl))
             Text(
                 text = "Music metadata and playback come from YouTube Music. OMO is an independent app and is not affiliated with YouTube.",
                 style = OmoTheme.typography.caption,
                 color = colors.secondaryText,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(OmoSpacing.lg))
         }
     }
 }

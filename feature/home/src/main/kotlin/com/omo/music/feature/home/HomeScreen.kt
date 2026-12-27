@@ -41,6 +41,7 @@ import com.omo.music.domain.model.CatalogItem
 import com.omo.music.domain.model.HomeSection
 import com.omo.music.domain.model.RemotePlaylist
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * Home is a vertical feed of horizontal shelves. Every shelf is derived from real data:
@@ -63,14 +64,14 @@ fun HomeScreen(
     val colors = OmoTheme.colors
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xl),
     ) {
         item(key = "greeting") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 12.dp, top = 4.dp),
+                    .padding(start = OmoSpacing.xl, end = OmoSpacing.md, top = OmoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -158,7 +159,7 @@ fun HomeScreen(
                     icon = Icons.Rounded.CloudOff,
                     title = "Nothing here yet",
                     message = "Start searching for songs and artists. Your recommendations and recent plays will show up here.",
-                    modifier = Modifier.padding(top = 24.dp),
+                    modifier = Modifier.padding(top = OmoSpacing.xxl),
                 )
             }
         }
@@ -208,7 +209,7 @@ private fun HomeErrorCard(
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = OmoSpacing.xl),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -217,7 +218,7 @@ private fun HomeErrorCard(
                 tint = colors.secondaryText,
                 modifier = Modifier.size(22.dp),
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(OmoSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Recommendations unavailable",
@@ -233,7 +234,7 @@ private fun HomeErrorCard(
                 )
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(OmoSpacing.md))
         GlassButton(
             text = "Try again",
             onClick = onRetry,
@@ -253,12 +254,12 @@ private fun Shelf(
         OmoSectionHeader(
             title = title,
             subtitle = subtitle,
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = OmoSpacing.xl),
         )
         Spacer(Modifier.height(10.dp))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = OmoSpacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(OmoSpacing.md),
             content = content,
         )
     }

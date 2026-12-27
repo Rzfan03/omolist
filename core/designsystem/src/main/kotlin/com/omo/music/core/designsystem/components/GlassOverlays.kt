@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +53,7 @@ fun GlassBottomSheet(
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 12.dp, bottom = 8.dp)
+                    .padding(top = OmoSpacing.md, bottom = OmoSpacing.sm)
                     .size(width = 40.dp, height = 4.dp)
                     .clip(OmoShapes.pill)
                     .background(colors.glassBorder),
@@ -66,8 +67,8 @@ fun GlassBottomSheet(
                 .glass(shape = OmoShapes.sheet, strong = true)
                 .navigationBarsPadding()
                 .then(scrollModifier)
-                .padding(horizontal = 20.dp)
-                .padding(top = 8.dp, bottom = 20.dp),
+                .padding(horizontal = OmoSpacing.xl)
+                .padding(top = OmoSpacing.sm, bottom = OmoSpacing.xl),
             content = content,
         )
     }
@@ -93,7 +94,7 @@ fun GlassDialog(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = OmoSpacing.xxl),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -107,9 +108,9 @@ fun GlassDialog(
                     style = OmoTheme.typography.titleLarge,
                     color = colors.primaryText,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(OmoSpacing.md))
                 content()
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(OmoSpacing.xl))
                 Row(modifier = Modifier.fillMaxWidth()) {
                     if (dismissText != null) {
                         GlassButton(
@@ -150,7 +151,7 @@ fun SheetActionRow(
             .heightIn(min = 52.dp)
             .clip(OmoShapes.medium)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = OmoSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {

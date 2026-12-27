@@ -66,6 +66,7 @@ import com.omo.music.feature.search.RemotePlaylistRoute
 import com.omo.music.feature.search.SearchRoute
 import com.omo.music.feature.settings.SettingsRoute
 import kotlinx.coroutines.flow.map
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 object OmoRoutes {
     const val HOME = "home"
@@ -213,7 +214,7 @@ private fun MainScaffold(
                             },
                             onTogglePlay = container.playback::togglePlayPause,
                             onNext = container.playback::next,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = OmoSpacing.lg, vertical = OmoSpacing.xs),
                         )
                     }
                     if (isMainTab) {
@@ -263,7 +264,7 @@ private fun ProfileAvatarButton(
             .size(44.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClickLabel = "Open profile", onClick = onClick)
-            .padding(4.dp),
+            .padding(OmoSpacing.xs),
         contentAlignment = Alignment.Center,
     ) {
         Artwork(

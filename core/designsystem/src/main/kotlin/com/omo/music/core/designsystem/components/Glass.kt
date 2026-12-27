@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 /**
  * The single glass surface treatment used across OMO.
@@ -92,7 +93,7 @@ fun GlassCard(
     shape: Shape = OmoShapes.large,
     strong: Boolean = false,
     onClick: (() -> Unit)? = null,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(OmoSpacing.lg),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val clickModifier = if (onClick != null) {
@@ -114,7 +115,7 @@ fun GlassCard(
 fun GlassPanel(
     modifier: Modifier = Modifier,
     shape: Shape = OmoShapes.extraLarge,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    contentPadding: PaddingValues = PaddingValues(OmoSpacing.xl),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -157,7 +158,7 @@ fun GlassButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 22.dp, vertical = OmoSpacing.md),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -171,7 +172,7 @@ fun GlassButton(
             Spacer(Modifier.width(10.dp))
         } else if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(OmoSpacing.sm))
         }
         Text(
             text = text,
@@ -244,7 +245,7 @@ fun GlassTextField(
             text = label,
             style = OmoTheme.typography.labelLarge,
             color = colors.secondaryText,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = OmoSpacing.xs, bottom = 6.dp),
         )
         BasicTextField(
             value = value,
@@ -263,7 +264,7 @@ fun GlassTextField(
                         .fillMaxWidth()
                         .glass(shape = shape)
                         .then(borderModifier)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = OmoSpacing.lg, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (leadingIcon != null) {
@@ -296,7 +297,7 @@ fun GlassTextField(
                 text = support,
                 style = OmoTheme.typography.bodySmall,
                 color = if (errorText != null) colors.error else colors.mutedText,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                modifier = Modifier.padding(start = OmoSpacing.xs, top = 6.dp),
             )
         }
     }

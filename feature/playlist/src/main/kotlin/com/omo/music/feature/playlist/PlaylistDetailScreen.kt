@@ -1,5 +1,6 @@
 package com.omo.music.feature.playlist
 
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,9 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -28,14 +28,23 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.omo.music.core.common.trackCountLabel
 import com.omo.music.core.designsystem.components.Artwork
 import com.omo.music.core.designsystem.components.GlassBottomSheet
@@ -54,6 +63,7 @@ import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.PlaylistDetail
 import com.omo.music.domain.model.Song
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun PlaylistDetailScreen(
@@ -66,6 +76,8 @@ fun PlaylistDetailScreen(
     onChangeArtwork: () -> Unit,
     onRemoveArtwork: () -> Unit,
     onSongMore: (Int, Song) -> Unit,
+    onMoveSong: (Int, Int) -> Unit = { _, _ -> },
+    onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     playingSongId: String? = null,
 ) {
@@ -95,13 +107,13 @@ fun PlaylistDetailScreen(
         when (state) {
             LoadState.Loading -> OmoLoadingState(
                 message = "Loading playlist...",
-                modifier = Modifier.padding(top = 48.dp),
+                modifier = Modifier.padding(top = OmoSpacing.huge),
             )
             is LoadState.Error -> OmoErrorState(
                 title = "Could not load this playlist",
                 message = state.message,
-                onRetry = null,
-                modifier = Modifier.padding(top = 24.dp),
+                onRetry = onRetry,
+                modifier = Modifier.padding(top = OmoSpacing.xxl),
             )
             is LoadState.Ready -> {
                 if (detail == null) {
@@ -109,21 +121,29 @@ fun PlaylistDetailScreen(
                         icon = Icons.Rounded.QueueMusic,
                         title = "Playlist not found",
                         message = "This playlist may have been deleted. Go back to see your remaining playlists.",
-                        modifier = Modifier.padding(top = 32.dp),
+                        modifier = Modifier.padding(top = OmoSpacing.xxxl),
                     )
                 } else {
                     val playlist = detail.playlist
                     val songs = detail.songs
+                    val trackKeys = remember(songs) {
+                        val counts = mutableMapOf<String, Int>()
+                        songs.map { item ->
+                            val occurrence = counts.getOrDefault(item.id, 0)
+                            counts[item.id] = occurrence + 1
+                            "playlist_song:${item.id}#$occurrence"
+                        }
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = PaddingValues(bottom = OmoSpacing.xxl),
+                        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xs),
                     ) {
                         item(key = "header") {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 8.dp, bottom = 4.dp),
+                                    .padding(top = OmoSpacing.sm, bottom = OmoSpacing.xs),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Box(
@@ -154,9 +174,9 @@ fun PlaylistDetailScreen(
                                     textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                    modifier = Modifier.padding(horizontal = OmoSpacing.xxl),
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(OmoSpacing.xs))
                                 Text(
                                     text = trackCountLabel(songs.size),
                                     style = OmoTheme.typography.bodyMedium,
@@ -165,8 +185,8 @@ fun PlaylistDetailScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        .padding(horizontal = OmoSpacing.xl, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(OmoSpacing.md),
                                 ) {
                                     GlassButton(
                                         text = "Play",
@@ -185,25 +205,21 @@ fun PlaylistDetailScreen(
                                     )
                                 }
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.xs),
+                                    horizontalArrangement = Arrangement.spacedBy(OmoSpacing.sm),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    TextButton(onClick = onChangeArtwork) {
-                                        Text(
-                                            text = if (playlist.artworkUri == null) "Add artwork" else "Change artwork",
-                                            style = OmoTheme.typography.labelLarge,
-                                            color = colors.accent,
-                                        )
-                                    }
+                                    GlassButton(
+                                        text = if (playlist.artworkUri == null) "Add artwork" else "Change artwork",
+                                        onClick = onChangeArtwork,
+                                        style = GlassButtonStyle.Secondary,
+                                    )
                                     if (playlist.artworkUri != null) {
-                                        TextButton(onClick = onRemoveArtwork) {
-                                            Text(
-                                                text = "Remove artwork",
-                                                style = OmoTheme.typography.labelLarge,
-                                                color = colors.secondaryText,
-                                            )
-                                        }
+                                        GlassButton(
+                                            text = "Remove artwork",
+                                            onClick = onRemoveArtwork,
+                                            style = GlassButtonStyle.Secondary,
+                                        )
                                     }
                                 }
                             }
@@ -211,8 +227,8 @@ fun PlaylistDetailScreen(
                         item(key = "tracks_header") {
                             OmoSectionHeader(
                                 title = "Tracks",
-                                subtitle = if (songs.isEmpty()) null else "Use the track menu to reorder or remove songs",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                subtitle = if (songs.isEmpty()) null else "Drag the handle to reorder songs",
+                                modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.xs),
                             )
                         }
                         if (songs.isEmpty()) {
@@ -226,15 +242,17 @@ fun PlaylistDetailScreen(
                         } else {
                             itemsIndexed(
                                 items = songs,
-                                key = { index, song -> "playlist_song:${song.id}:$index" },
+                                key = { index, _ -> trackKeys.getOrElse(index) { "playlist_song:$index" } },
                             ) { index, song ->
-                                SongRow(
+                                PlaylistTrackRow(
                                     song = song,
-                                    onClick = { onPlay(songs, index) },
+                                    index = index,
+                                    songKey = trackKeys.getOrElse(index) { "playlist_song:${song.id}#$index" },
+                                    allKeys = trackKeys,
                                     isPlaying = song.id == playingSongId,
-                                    leadingText = "${index + 1}",
+                                    onPlay = { onPlay(songs, index) },
                                     onMore = { onSongMore(index, song) },
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    onMoveSong = onMoveSong,
                                 )
                             }
                         }
@@ -246,18 +264,104 @@ fun PlaylistDetailScreen(
 }
 
 @Composable
+private fun PlaylistTrackRow(
+    song: Song,
+    index: Int,
+    songKey: String,
+    allKeys: List<String>,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onMore: () -> Unit,
+    onMoveSong: (Int, Int) -> Unit,
+) {
+    val colors = OmoTheme.colors
+    val density = LocalDensity.current
+    val rowHeight = 60.dp
+    val rowHeightPx = with(density) { rowHeight.toPx() }
+    val latestKeys = rememberUpdatedState(allKeys)
+    val latestMove = rememberUpdatedState(onMoveSong)
+    var dragging by remember(songKey) { mutableStateOf(false) }
+    var dragOffset by remember(songKey) { mutableStateOf(0f) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(rowHeight)
+            .zIndex(if (dragging) 1f else 0f)
+            .graphicsLayer {
+                translationY = if (dragging) dragOffset else 0f
+            }
+            .padding(horizontal = OmoSpacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SongRow(
+            song = song,
+            onClick = onPlay,
+            isPlaying = isPlaying,
+            leadingText = "${index + 1}",
+            onMore = onMore,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .pointerInput(songKey) {
+                    var dragIndex = -1
+                    detectDragGestures(
+                        onDragStart = {
+                            dragIndex = latestKeys.value.indexOf(songKey)
+                            dragging = true
+                            dragOffset = 0f
+                        },
+                        onDragEnd = {
+                            dragIndex = -1
+                            dragging = false
+                            dragOffset = 0f
+                        },
+                        onDragCancel = {
+                            dragIndex = -1
+                            dragging = false
+                            dragOffset = 0f
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            dragOffset += dragAmount.y
+                            val keys = latestKeys.value
+                            val from = if (dragIndex in keys.indices) dragIndex else keys.indexOf(songKey)
+                            if (from >= 0) {
+                                if (dragOffset > rowHeightPx * 0.5f && from < keys.lastIndex) {
+                                    latestMove.value(from, from + 1)
+                                    dragIndex = from + 1
+                                    dragOffset -= rowHeightPx
+                                } else if (dragOffset < -rowHeightPx * 0.5f && from > 0) {
+                                    latestMove.value(from, from - 1)
+                                    dragIndex = from - 1
+                                    dragOffset += rowHeightPx
+                                }
+                            }
+                        },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.DragHandle,
+                contentDescription = "Drag ${song.title} to reorder the playlist",
+                tint = if (dragging) colors.accent else colors.secondaryText,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+@Composable
 fun PlaylistSongSheet(
     song: Song,
     isFavorite: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
     onDismiss: () -> Unit,
     onPlayNow: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onMoveUp: () -> Unit,
-    onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val colors = OmoTheme.colors
@@ -265,7 +369,7 @@ fun PlaylistSongSheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 10.dp),
+                .padding(top = OmoSpacing.sm, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(
@@ -274,7 +378,7 @@ fun PlaylistSongSheet(
                 modifier = Modifier.size(52.dp),
                 shape = OmoShapes.small,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(OmoSpacing.md))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = song.title,
@@ -301,12 +405,6 @@ fun PlaylistSongSheet(
             icon = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             tint = if (isFavorite) colors.accent else null,
         )
-        if (canMoveUp) {
-            SheetActionRow(label = "Move up", onClick = onMoveUp, icon = Icons.Rounded.ArrowUpward)
-        }
-        if (canMoveDown) {
-            SheetActionRow(label = "Move down", onClick = onMoveDown, icon = Icons.Rounded.ArrowDownward)
-        }
         SheetActionRow(
             label = "Remove from playlist",
             onClick = onRemove,

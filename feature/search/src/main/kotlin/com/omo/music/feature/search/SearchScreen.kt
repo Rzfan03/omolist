@@ -53,6 +53,7 @@ import com.omo.music.domain.model.RemotePlaylist
 import com.omo.music.domain.model.SearchFilter
 import com.omo.music.domain.model.Song
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun SearchScreen(
@@ -84,7 +85,7 @@ fun SearchScreen(
             placeholder = "Songs, albums, artists, playlists",
             onSearch = onSubmit,
             onClear = onClearQuery,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = OmoSpacing.sm),
         )
         Spacer(Modifier.height(6.dp))
         GlassTabBar(
@@ -109,21 +110,21 @@ fun SearchScreen(
 
                 state.isSearching -> OmoLoadingState(
                     message = "Searching for \"${state.query.trim()}\"...",
-                    modifier = Modifier.padding(top = 48.dp),
+                    modifier = Modifier.padding(top = OmoSpacing.huge),
                 )
 
                 state.error != null && state.results.isEmpty() -> OmoErrorState(
                     title = "Search failed",
                     message = state.error,
                     onRetry = onRetry,
-                    modifier = Modifier.padding(top = 24.dp),
+                    modifier = Modifier.padding(top = OmoSpacing.xxl),
                 )
 
                 state.hasSearched && state.results.isEmpty() -> OmoEmptyState(
                     icon = Icons.Rounded.SearchOff,
                     title = "No results found",
                     message = "Nothing matched \"${state.query.trim()}\" in ${state.filter.label.lowercase()}. Try a different spelling or another filter.",
-                    modifier = Modifier.padding(top = 32.dp),
+                    modifier = Modifier.padding(top = OmoSpacing.xxxl),
                 )
 
                 else -> SearchResultsList(
@@ -159,13 +160,13 @@ private fun SearchIdleContent(
             icon = Icons.Rounded.Search,
             title = "Find something to play",
             message = "Search YouTube Music for songs, albums, artists and playlists. Your recent searches will appear here.",
-            modifier = Modifier.padding(top = 32.dp),
+            modifier = Modifier.padding(top = OmoSpacing.xxxl),
         )
         return
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.xl, end = OmoSpacing.xl, bottom = OmoSpacing.xxl),
     ) {
         item(key = "history_header") {
             OmoSectionHeader(
@@ -184,7 +185,7 @@ private fun SearchIdleContent(
                     .heightIn(min = 52.dp)
                     .clip(OmoShapes.medium)
                     .clickable(role = Role.Button) { onHistoryClick(entry.query) }
-                    .padding(start = 4.dp),
+                    .padding(start = OmoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -193,7 +194,7 @@ private fun SearchIdleContent(
                     tint = colors.mutedText,
                     modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(OmoSpacing.md))
                 Text(
                     text = entry.query,
                     style = OmoTheme.typography.bodyLarge,
@@ -221,7 +222,7 @@ private fun SuggestionsList(
     val colors = OmoTheme.colors
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = OmoSpacing.xl, vertical = OmoSpacing.xs),
     ) {
         itemsIndexed(
             items = suggestions,
@@ -233,7 +234,7 @@ private fun SuggestionsList(
                     .heightIn(min = 52.dp)
                     .clip(OmoShapes.medium)
                     .clickable(role = Role.Button) { onSuggestionClick(suggestion) }
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = OmoSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -242,7 +243,7 @@ private fun SuggestionsList(
                     tint = colors.mutedText,
                     modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(OmoSpacing.md))
                 Text(
                     text = suggestion,
                     style = OmoTheme.typography.bodyLarge,
@@ -290,15 +291,15 @@ private fun SearchResultsList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(start = OmoSpacing.xl, end = OmoSpacing.xl, bottom = OmoSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(OmoSpacing.xs),
     ) {
         item(key = "result_count") {
             Text(
                 text = "Results for \"$query\"",
                 style = OmoTheme.typography.caption,
                 color = colors.mutedText,
-                modifier = Modifier.padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = OmoSpacing.xs),
             )
         }
         itemsIndexed(
@@ -334,7 +335,7 @@ private fun SearchResultsList(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = OmoSpacing.md),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -342,7 +343,7 @@ private fun SearchResultsList(
                         style = OmoTheme.typography.bodySmall,
                         color = colors.secondaryText,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(OmoSpacing.sm))
                     GlassButton(
                         text = "Try again",
                         onClick = onRetry,
@@ -355,11 +356,11 @@ private fun SearchResultsList(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = OmoSpacing.md),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLoadingMore) {
-                        OmoLoadingState(message = "Loading more...", modifier = Modifier.padding(8.dp))
+                        OmoLoadingState(message = "Loading more...", modifier = Modifier.padding(OmoSpacing.sm))
                     } else {
                         GlassButton(
                             text = "Load more",

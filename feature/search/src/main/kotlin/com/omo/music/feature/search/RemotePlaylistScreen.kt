@@ -35,6 +35,7 @@ import com.omo.music.domain.model.RemotePlaylistDetail
 import com.omo.music.domain.model.Song
 import com.omo.music.domain.repository.LibraryRepository
 import com.omo.music.domain.repository.MusicRepository
+import com.omo.music.core.designsystem.theme.OmoSpacing
 
 @Composable
 fun RemotePlaylistScreen(
@@ -55,21 +56,21 @@ fun RemotePlaylistScreen(
         when (state) {
             LoadState.Loading -> OmoLoadingState(
                 message = "Loading playlist...",
-                modifier = Modifier.padding(top = 48.dp),
+                modifier = Modifier.padding(top = OmoSpacing.huge),
             )
             is LoadState.Error -> OmoErrorState(
                 title = "Could not load this playlist",
                 message = state.message,
                 onRetry = onRetry,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = OmoSpacing.xxl),
             )
             is LoadState.Ready -> {
                 val detail = state.data
                 val playlist = detail.playlist
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(bottom = OmoSpacing.xxl),
+                    verticalArrangement = Arrangement.spacedBy(OmoSpacing.xs),
                 ) {
                     item(key = "header") {
                         DetailHeader(
@@ -102,7 +103,7 @@ fun RemotePlaylistScreen(
                         item(key = "tracks_header") {
                             OmoSectionHeader(
                                 title = "Tracks",
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = OmoSpacing.xl, vertical = 6.dp),
                             )
                         }
                         itemsIndexed(
@@ -115,7 +116,7 @@ fun RemotePlaylistScreen(
                                 isPlaying = song.id == playingSongId,
                                 leadingText = "${index + 1}",
                                 onMore = { onSongMore(song) },
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = OmoSpacing.lg),
                             )
                         }
                     }
