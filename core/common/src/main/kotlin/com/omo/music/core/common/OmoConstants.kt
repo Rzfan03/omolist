@@ -3,7 +3,7 @@ package com.omo.music.core.common
 object OmoConstants {
     const val APP_NAME = "OMO"
     const val DATABASE_NAME = "omo.db"
-    const val DATABASE_VERSION = 2
+    const val DATABASE_VERSION = 3
     const val DATASTORE_NAME = "omo_settings"
     const val PLAYBACK_CHANNEL_ID = "omo_playback"
     const val PLAYBACK_CHANNEL_NAME = "OMO playback"

@@ -10,7 +10,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.omo.music.domain.model.QueueSnapshot
 import com.omo.music.domain.model.Song
+import com.omo.music.domain.repository.QueueRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,6 +44,7 @@ fun describePlaybackError(error: PlaybackException): String = when (error.errorC
 @OptIn(UnstableApi::class)
 class PlaybackConnection(
     context: Context,
+    private val queueRepository: QueueRepository? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : PlaybackManager {
     private val appContext = context.applicationContext
@@ -54,6 +57,12 @@ class PlaybackConnection(
     private val pendingActions = ArrayDeque<(MediaController) -> Unit>()
     private var tickerJob: Job? = null
     private var dismissedError: PlaybackException? = null
+    private var pendingRestore: QueueSnapshot? = null
+    private var queueRestored = false
+    private var userChangedQueue = false
+    private var canPersist = false
+    private var persistJob: Job? = null
+    private var lastPositionPersistAt = 0L
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -64,6 +73,40 @@ class PlaybackConnection(
     init {
         startTicker()
         connect()
+        loadPersistedQueue()
+    }
+
+    private fun loadPersistedQueue() {
+        val store = queueRepository ?: run {
+            canPersist = false
+            return
+        }
+        scope.launch {
+            val snapshot = runCatching { store.loadQueue() }.getOrNull()
+            if (snapshot != null && snapshot.songs.isNotEmpty() && !userChangedQueue) {
+                val current = controller
+                if (current != null && !queueRestored) {
+                    applyRestore(current, snapshot)
+                    canPersist = true
+                    syncFrom(current)
+                } else {
+                    pendingRestore = snapshot
+                }
+            } else {
+                canPersist = true
+            }
+        }
+    }
+
+    private fun applyRestore(player: MediaController, snapshot: QueueSnapshot) {
+        val items = snapshot.songs.map(SongMediaItems::toMediaItem)
+        if (items.isEmpty()) return
+        val startIndex = snapshot.currentIndex.coerceIn(0, items.lastIndex)
+        player.setMediaItems(items, startIndex, snapshot.positionMs.coerceAtLeast(0L))
+        player.shuffleModeEnabled = snapshot.shuffleEnabled
+        player.repeatMode = snapshot.repeatMode.toPlayerRepeatMode()
+        queueRestored = true
+        pendingRestore = null
     }
 
     fun connect() {
@@ -76,6 +119,11 @@ class PlaybackConnection(
                 try {
                     val connected = future.get()
                     controller = connected
+                    val restore = pendingRestore
+                    if (restore != null && !userChangedQueue && !queueRestored) {
+                        applyRestore(connected, restore)
+                        canPersist = true
+                    }
                     connected.addListener(listener)
                     val queued = pendingActions.toList()
                     pendingActions.clear()
@@ -92,6 +140,7 @@ class PlaybackConnection(
 
     fun release() {
         tickerJob?.cancel()
+        persistJob?.cancel()
         controller?.removeListener(listener)
         controller?.release()
         controller = null
@@ -117,6 +166,13 @@ class PlaybackConnection(
                         positionMs = current.currentPosition.coerceAtLeast(0L),
                         durationMs = duration,
                     )
+                }
+                if (canPersist) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastPositionPersistAt >= POSITION_PERSIST_INTERVAL_MS) {
+                        lastPositionPersistAt = now
+                        schedulePersist()
+                    }
                 }
             }
         }
@@ -150,6 +206,33 @@ class PlaybackConnection(
                 error = playbackError?.let(::describePlaybackError),
             )
         }
+        schedulePersist()
+    }
+
+    private fun markQueueChanged() {
+        userChangedQueue = true
+        canPersist = true
+    }
+
+    private fun schedulePersist() {
+        val store = queueRepository ?: return
+        if (!canPersist) return
+        persistJob?.cancel()
+        persistJob = scope.launch {
+            delay(PERSIST_DEBOUNCE_MS)
+            val snapshotState = _state.value
+            val snapshot = QueueSnapshot(
+                songs = snapshotState.queue,
+                currentIndex = snapshotState.currentIndex,
+                positionMs = snapshotState.positionMs,
+                shuffleEnabled = snapshotState.shuffleEnabled,
+                repeatMode = snapshotState.repeatMode.name,
+                updatedAt = System.currentTimeMillis(),
+            )
+            runCatching {
+                if (snapshot.songs.isEmpty()) store.clearQueue() else store.saveQueue(snapshot)
+            }
+        }
     }
 
     private fun withController(action: (MediaController) -> Unit) {
@@ -159,6 +242,7 @@ class PlaybackConnection(
 
     override fun playQueue(songs: List<Song>, startIndex: Int) {
         if (songs.isEmpty()) return
+        markQueueChanged()
         val start = startIndex.coerceIn(0, songs.lastIndex)
         val items = songs.map(SongMediaItems::toMediaItem)
         dismissedError = null
@@ -182,6 +266,7 @@ class PlaybackConnection(
     override fun play(song: Song) = playQueue(listOf(song), 0)
 
     override fun playNext(song: Song) {
+        markQueueChanged()
         val item = SongMediaItems.toMediaItem(song)
         withController { current ->
             val index = current.currentMediaItemIndex.takeIf { it >= 0 }?.plus(1) ?: 0
@@ -190,11 +275,13 @@ class PlaybackConnection(
     }
 
     override fun addToQueue(song: Song) {
+        markQueueChanged()
         val item = SongMediaItems.toMediaItem(song)
         withController { current -> current.addMediaItem(item) }
     }
 
     override fun playAt(index: Int) {
+        markQueueChanged()
         withController { current ->
             if (index in 0 until current.mediaItemCount) {
                 dismissedError = null
@@ -250,10 +337,34 @@ class PlaybackConnection(
     }
 
     override fun toggleShuffle() {
+        markQueueChanged()
         withController { current -> current.shuffleModeEnabled = !current.shuffleModeEnabled }
     }
 
+    override fun shuffleQueue() {
+        markQueueChanged()
+        withController { current ->
+            current.shuffleModeEnabled = true
+            val count = current.mediaItemCount
+            if (count <= 1) return@withController
+            val index = current.currentMediaItemIndex.coerceIn(0, count - 1)
+            val items = (0 until count).map { current.getMediaItemAt(it) }
+            val shuffled = items.take(index).shuffled() +
+                items[index] +
+                items.drop(index + 1).shuffled()
+            val positionMs = current.currentPosition.coerceAtLeast(0L)
+            val wasPlaying = current.playWhenReady
+            current.setMediaItems(shuffled, index, positionMs)
+            current.shuffleModeEnabled = true
+            if (wasPlaying) {
+                current.prepare()
+                current.play()
+            }
+        }
+    }
+
     override fun cycleRepeatMode() {
+        markQueueChanged()
         withController { current ->
             current.repeatMode = when (current.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -264,12 +375,14 @@ class PlaybackConnection(
     }
 
     override fun removeFromQueue(index: Int) {
+        markQueueChanged()
         withController { current ->
             if (index in 0 until current.mediaItemCount) current.removeMediaItem(index)
         }
     }
 
     override fun moveInQueue(fromIndex: Int, toIndex: Int) {
+        markQueueChanged()
         withController { current ->
             if (fromIndex in 0 until current.mediaItemCount && toIndex in 0 until current.mediaItemCount) {
                 current.moveMediaItem(fromIndex, toIndex)
@@ -278,7 +391,12 @@ class PlaybackConnection(
     }
 
     override fun clearQueue() {
+        markQueueChanged()
+        persistJob?.cancel()
         _state.update { PlaybackUiState() }
+        queueRepository?.let { store ->
+            scope.launch { runCatching { store.clearQueue() } }
+        }
         withController { current ->
             current.stop()
             current.clearMediaItems()
@@ -296,8 +414,16 @@ class PlaybackConnection(
         else -> RepeatMode.OFF
     }
 
+    private fun String.toPlayerRepeatMode(): Int = when (this) {
+        RepeatMode.ALL.name -> Player.REPEAT_MODE_ALL
+        RepeatMode.ONE.name -> Player.REPEAT_MODE_ONE
+        else -> Player.REPEAT_MODE_OFF
+    }
+
     private companion object {
         const val TICK_MS = 500L
         const val RESTART_THRESHOLD_MS = 3_000L
+        const val PERSIST_DEBOUNCE_MS = 750L
+        const val POSITION_PERSIST_INTERVAL_MS = 5_000L
     }
 }

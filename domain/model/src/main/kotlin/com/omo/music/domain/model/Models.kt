@@ -97,3 +97,14 @@ data class SearchHistoryEntry(
     val query: String,
     val searchedAt: Long,
 )
+
+/** Queue state persisted so a session can be restored after the app restarts. */
+@Serializable
+data class QueueSnapshot(
+    val songs: List<Song> = emptyList(),
+    val currentIndex: Int = 0,
+    val positionMs: Long = 0L,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: String = "OFF",
+    val updatedAt: Long = 0L,
+)

@@ -45,6 +45,7 @@ interface PlaybackManager {
     fun previous()
     fun seekTo(positionMs: Long)
     fun toggleShuffle()
+    fun shuffleQueue()
     fun cycleRepeatMode()
     fun removeFromQueue(index: Int)
     fun moveInQueue(fromIndex: Int, toIndex: Int)

@@ -164,3 +164,31 @@ data class CachedMetadataEntity(
     val cachedAt: Long,
     val expiresAt: Long,
 )
+
+@Entity(tableName = "queue_state")
+data class QueueStateEntity(
+    @PrimaryKey val id: Int = 1,
+    val currentIndex: Int,
+    val positionMs: Long,
+    val shuffleEnabled: Boolean,
+    val repeatMode: String,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "queue_items",
+    primaryKeys = ["position"],
+    foreignKeys = [
+        ForeignKey(
+            entity = SongEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["songId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["songId"])],
+)
+data class QueueItemEntity(
+    val position: Int,
+    val songId: String,
+)

@@ -187,8 +187,39 @@ class OmoDatabaseTest {
     }
 
     @Test
-    fun migrationListCoversVersionOneToTwo() {
-        assertEquals(2, com.omo.music.core.common.OmoConstants.DATABASE_VERSION)
-        assertEquals(1, DatabaseMigrations.ALL.size)
+    fun migrationListCoversVersionOneToThree() {
+        assertEquals(3, com.omo.music.core.common.OmoConstants.DATABASE_VERSION)
+        assertEquals(2, DatabaseMigrations.ALL.size)
+    }
+
+    @Test
+    fun queueStatePersistsOrderCurrentTrackAndPlaybackPosition() = runTest {
+        database.songDao().upsertAll(listOf(song("s1"), song("s2"), song("s3")))
+        database.queueDao().insertItems(
+            listOf(
+                QueueItemEntity(position = 0, songId = "s3"),
+                QueueItemEntity(position = 1, songId = "s1"),
+                QueueItemEntity(position = 2, songId = "s1"),
+            )
+        )
+        database.queueDao().upsertState(
+            QueueStateEntity(
+                currentIndex = 1,
+                positionMs = 42_000L,
+                shuffleEnabled = true,
+                repeatMode = "ALL",
+                updatedAt = 100L,
+            )
+        )
+        val state = database.queueDao().getState()!!
+        assertEquals(1, state.currentIndex)
+        assertEquals(42_000L, state.positionMs)
+        assertTrue(state.shuffleEnabled)
+        assertEquals("ALL", state.repeatMode)
+        assertEquals(listOf("s3", "s1", "s1"), database.queueDao().getSongs().map { it.id })
+
+        database.queueDao().clearItems()
+        database.queueDao().clearState()
+        assertNull(database.queueDao().getState())
     }
 }

@@ -62,6 +62,7 @@ fun PlayerRoute(
         onRemoveFromQueue = playback::removeFromQueue,
         onClearQueue = playback::clearQueue,
         onDismissError = playback::clearError,
+        onShuffleQueue = playback::shuffleQueue,
         modifier = modifier,
         onOpenLyrics = onOpenLyrics,
     )

@@ -7,6 +7,7 @@ import com.omo.music.domain.model.AudioQuality
 import com.omo.music.domain.model.HomeFeed
 import com.omo.music.domain.model.Lyrics
 import com.omo.music.domain.model.LyricsStyle
+import com.omo.music.domain.model.QueueSnapshot
 import com.omo.music.domain.model.RemotePlaylistDetail
 import com.omo.music.domain.model.SearchFilter
 import com.omo.music.domain.model.SearchResults
@@ -57,4 +58,11 @@ interface SettingsRepository {
     suspend fun setDynamicArtworkBackground(enabled: Boolean)
     suspend fun setAudioQuality(quality: AudioQuality)
     suspend fun setLyricsStyle(style: LyricsStyle)
+}
+
+/** Loads and saves the playback queue across app restarts. */
+interface QueueRepository {
+    suspend fun loadQueue(): QueueSnapshot?
+    suspend fun saveQueue(snapshot: QueueSnapshot)
+    suspend fun clearQueue()
 }

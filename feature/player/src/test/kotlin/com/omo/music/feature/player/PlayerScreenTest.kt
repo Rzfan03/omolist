@@ -29,6 +29,8 @@ class PlayerScreenTest {
         state: PlaybackUiState,
         isFavorite: Boolean = false,
         onToggleFavorite: () -> Unit = {},
+        onShuffleQueue: () -> Unit = {},
+        onRemoveFromQueue: (Int) -> Unit = {},
     ) {
         rule.setContent {
             OmoTheme {
@@ -45,9 +47,10 @@ class PlayerScreenTest {
                     onToggleFavorite = onToggleFavorite,
                     onPlayAt = {},
                     onMoveInQueue = { _, _ -> },
-                    onRemoveFromQueue = {},
+                    onRemoveFromQueue = onRemoveFromQueue,
                     onClearQueue = {},
                     onDismissError = {},
+                    onShuffleQueue = onShuffleQueue,
                 )
             }
         }
@@ -108,5 +111,30 @@ class PlayerScreenTest {
         }
         rule.onNodeWithContentDescription("Add to favorites").performClick()
         assertEquals(1, toggled)
+    }
+
+    @Test
+    fun queueSheetExposesDragHandlesShuffleAndRemove() {
+        val second = song.copy(id = "s2", title = "Second Wind")
+        var shuffled = 0
+        var removedIndex: Int? = null
+        setState(
+            state = PlaybackUiState(
+                currentSong = song,
+                queue = listOf(song, second),
+                durationMs = 180_000L,
+            ),
+            onShuffleQueue = { shuffled += 1 },
+            onRemoveFromQueue = { removedIndex = it },
+        )
+
+        rule.onNodeWithContentDescription("Open queue").performClick()
+        rule.onNodeWithText("2 tracks").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Drag First Light to reorder the queue").assertExists()
+        rule.onNodeWithContentDescription("Drag Second Wind to reorder the queue").assertExists()
+        rule.onNodeWithContentDescription("Remove Second Wind from queue").performClick()
+        assertEquals(1, removedIndex)
+        rule.onNodeWithText("Shuffle queue").performClick()
+        assertEquals(1, shuffled)
     }
 }

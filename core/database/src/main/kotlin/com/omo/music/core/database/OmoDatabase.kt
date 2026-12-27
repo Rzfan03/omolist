@@ -12,6 +12,7 @@ import com.omo.music.core.common.OmoConstants
  * Schema history:
  * - v1: initial OMO schema (profile, catalog cache, playlists, favorites, history, search, metadata cache).
  * - v2: adds an index on cached_metadata.expiresAt for pruning expired entries.
+ * - v3: adds persisted playback queue tables queue_state and queue_items.
  */
 object DatabaseMigrations {
     val MIGRATION_1_2: Migration = object : Migration(1, 2) {
@@ -22,7 +23,29 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `queue_state` (" +
+                    "`id` INTEGER NOT NULL, `currentIndex` INTEGER NOT NULL, " +
+                    "`positionMs` INTEGER NOT NULL, `shuffleEnabled` INTEGER NOT NULL, " +
+                    "`repeatMode` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`id`))"
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `queue_items` (" +
+                    "`position` INTEGER NOT NULL, `songId` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`position`), " +
+                    "FOREIGN KEY(`songId`) REFERENCES `songs`(`id`) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_queue_items_songId` ON `queue_items` (`songId`)"
+            )
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }
 
 @Database(
@@ -37,6 +60,8 @@ object DatabaseMigrations {
         ListeningHistoryEntity::class,
         SearchHistoryEntity::class,
         CachedMetadataEntity::class,
+        QueueStateEntity::class,
+        QueueItemEntity::class,
     ],
     version = OmoConstants.DATABASE_VERSION,
     exportSchema = false,
@@ -51,6 +76,7 @@ abstract class OmoDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun cachedMetadataDao(): CachedMetadataDao
+    abstract fun queueDao(): QueueDao
 
     companion object {
         fun create(context: Context): OmoDatabase =

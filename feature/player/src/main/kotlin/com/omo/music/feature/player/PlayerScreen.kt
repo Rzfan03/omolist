@@ -1,5 +1,8 @@
 package com.omo.music.feature.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -43,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -100,6 +106,7 @@ fun PlayerScreen(
     onRemoveFromQueue: (Int) -> Unit,
     onClearQueue: () -> Unit,
     onDismissError: () -> Unit,
+    onShuffleQueue: () -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenLyrics: () -> Unit = {},
 ) {
@@ -180,7 +187,6 @@ fun PlayerScreen(
         QueueSheet(
             queue = state.queue,
             currentIndex = state.currentIndex,
-            isPlaying = state.isPlaying,
             onDismiss = { showQueue = false },
             onPlayAt = { index ->
                 onPlayAt(index)
@@ -188,6 +194,7 @@ fun PlayerScreen(
             },
             onMoveInQueue = onMoveInQueue,
             onRemoveFromQueue = onRemoveFromQueue,
+            onShuffleQueue = onShuffleQueue,
             onClearQueue = {
                 onClearQueue()
                 showQueue = false
@@ -369,17 +376,19 @@ private fun PlayerControlsCard(
 private fun QueueSheet(
     queue: List<Song>,
     currentIndex: Int,
-    isPlaying: Boolean,
     onDismiss: () -> Unit,
     onPlayAt: (Int) -> Unit,
     onMoveInQueue: (Int, Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
+    onShuffleQueue: () -> Unit,
     onClearQueue: () -> Unit,
 ) {
     val colors = OmoTheme.colors
     val density = LocalDensity.current
     val rowHeight = 64.dp
     val rowHeightPx = with(density) { rowHeight.toPx() }
+    val swipeThresholdPx = with(density) { 72.dp.toPx() }
+    val maxSwipePx = with(density) { 112.dp.toPx() }
     val queueKeys = remember(queue) {
         val counts = mutableMapOf<String, Int>()
         queue.map { song ->
@@ -418,13 +427,6 @@ private fun QueueSheet(
                     color = colors.secondaryText,
                 )
             }
-            if (queue.isNotEmpty()) {
-                GlassButton(
-                    text = "Clear queue",
-                    onClick = onClearQueue,
-                    style = GlassButtonStyle.Secondary,
-                )
-            }
         }
         if (queue.isEmpty()) {
             Text(
@@ -434,6 +436,25 @@ private fun QueueSheet(
                 modifier = Modifier.padding(vertical = OmoSpacing.md),
             )
         } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = OmoSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(OmoSpacing.sm),
+            ) {
+                GlassButton(
+                    text = "Shuffle queue",
+                    onClick = onShuffleQueue,
+                    style = GlassButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
+                )
+                GlassButton(
+                    text = "Clear queue",
+                    onClick = onClearQueue,
+                    style = GlassButtonStyle.Secondary,
+                    modifier = Modifier.weight(1f),
+                )
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -448,7 +469,14 @@ private fun QueueSheet(
                     val itemKey = queueKeys.getOrElse(index) { "queue:$index" }
                     val isCurrent = index == currentIndex
                     val isDragging = itemKey == draggingKey
-                    Row(
+                    var swipeOffset by remember(itemKey) { mutableFloatStateOf(0f) }
+                    var swipeDragging by remember(itemKey) { mutableStateOf(false) }
+                    val settledSwipe by animateFloatAsState(
+                        targetValue = swipeOffset,
+                        animationSpec = if (swipeDragging) snap() else tween(durationMillis = 180),
+                        label = "queueSwipeOffset",
+                    )
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(rowHeight)
@@ -456,106 +484,156 @@ private fun QueueSheet(
                             .zIndex(if (isDragging) 1f else 0f)
                             .graphicsLayer {
                                 translationY = if (isDragging) dragOffset else 0f
-                            }
-                            .padding(vertical = OmoSpacing.xxs),
-                        verticalAlignment = Alignment.CenterVertically,
+                            },
                     ) {
+                        if (settledSwipe < -1f) {
+                            Row(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .padding(horizontal = OmoSpacing.md),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = null,
+                                    tint = colors.error,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(OmoSpacing.xs))
+                                Text(
+                                    text = "Remove",
+                                    style = OmoTheme.typography.caption,
+                                    color = colors.error,
+                                )
+                            }
+                        }
                         Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(OmoShapes.medium)
-                                .clickable(role = Role.Button) { onPlayAt(index) }
-                                .padding(vertical = 6.dp),
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = settledSwipe }
+                                .padding(vertical = OmoSpacing.xxs),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "${index + 1}",
-                                style = OmoTheme.typography.caption,
-                                color = colors.mutedText,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.width(22.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Artwork(
-                                url = song.artworkUrl,
-                                contentDescription = null,
-                                modifier = Modifier.size(42.dp),
-                                shape = OmoShapes.small,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(OmoShapes.medium)
+                                    .pointerInput(itemKey) {
+                                        detectHorizontalDragGestures(
+                                            onDragStart = { swipeDragging = true },
+                                            onDragCancel = {
+                                                swipeDragging = false
+                                                swipeOffset = 0f
+                                            },
+                                            onDragEnd = {
+                                                swipeDragging = false
+                                                if (swipeOffset <= -swipeThresholdPx) {
+                                                    onRemoveFromQueue(index)
+                                                } else {
+                                                    swipeOffset = 0f
+                                                }
+                                            },
+                                            onHorizontalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                swipeOffset = (swipeOffset + dragAmount)
+                                                    .coerceIn(-maxSwipePx, 0f)
+                                            },
+                                        )
+                                    }
+                                    .clickable(role = Role.Button) { onPlayAt(index) }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    text = song.title,
-                                    style = OmoTheme.typography.titleSmall,
-                                    color = if (isCurrent) colors.accent else colors.primaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    text = "${index + 1}",
+                                    style = OmoTheme.typography.caption,
+                                    color = colors.mutedText,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(22.dp),
                                 )
-                                Text(
-                                    text = song.artist,
-                                    style = OmoTheme.typography.bodySmall,
-                                    color = colors.secondaryText,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Spacer(Modifier.width(6.dp))
+                                Artwork(
+                                    url = song.artworkUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(42.dp),
+                                    shape = OmoShapes.small,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = song.title,
+                                        style = OmoTheme.typography.titleSmall,
+                                        color = if (isCurrent) colors.accent else colors.primaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = song.artist,
+                                        style = OmoTheme.typography.bodySmall,
+                                        color = colors.secondaryText,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .pointerInput(itemKey) {
+                                        var dragIndex = -1
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                dragIndex = latestKeys.value.indexOf(itemKey)
+                                                draggingKey = itemKey
+                                                dragOffset = 0f
+                                            },
+                                            onDragEnd = {
+                                                dragIndex = -1
+                                                draggingKey = null
+                                                dragOffset = 0f
+                                            },
+                                            onDragCancel = {
+                                                dragIndex = -1
+                                                draggingKey = null
+                                                dragOffset = 0f
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragOffset += dragAmount.y
+                                                val keys = latestKeys.value
+                                                val from = if (dragIndex in keys.indices) dragIndex else keys.indexOf(itemKey)
+                                                if (from >= 0) {
+                                                    if (dragOffset > rowHeightPx * 0.5f && from < keys.lastIndex) {
+                                                        latestMove.value(from, from + 1)
+                                                        dragIndex = from + 1
+                                                        dragOffset -= rowHeightPx
+                                                    } else if (dragOffset < -rowHeightPx * 0.5f && from > 0) {
+                                                        latestMove.value(from, from - 1)
+                                                        dragIndex = from - 1
+                                                        dragOffset += rowHeightPx
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DragHandle,
+                                    contentDescription = "Drag ${song.title} to reorder the queue",
+                                    tint = if (isDragging) colors.accent else colors.secondaryText,
+                                    modifier = Modifier.size(22.dp),
                                 )
                             }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .pointerInput(itemKey) {
-                                    var dragIndex = -1
-                                    detectDragGestures(
-                                        onDragStart = {
-                                            dragIndex = latestKeys.value.indexOf(itemKey)
-                                            draggingKey = itemKey
-                                            dragOffset = 0f
-                                        },
-                                        onDragEnd = {
-                                            dragIndex = -1
-                                            draggingKey = null
-                                            dragOffset = 0f
-                                        },
-                                        onDragCancel = {
-                                            dragIndex = -1
-                                            draggingKey = null
-                                            dragOffset = 0f
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragOffset += dragAmount.y
-                                            val keys = latestKeys.value
-                                            val from = if (dragIndex in keys.indices) dragIndex else keys.indexOf(itemKey)
-                                            if (from >= 0) {
-                                                if (dragOffset > rowHeightPx * 0.5f && from < keys.lastIndex) {
-                                                    latestMove.value(from, from + 1)
-                                                    dragIndex = from + 1
-                                                    dragOffset -= rowHeightPx
-                                                } else if (dragOffset < -rowHeightPx * 0.5f && from > 0) {
-                                                    latestMove.value(from, from - 1)
-                                                    dragIndex = from - 1
-                                                    dragOffset += rowHeightPx
-                                                }
-                                            }
-                                        },
-                                    )
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DragHandle,
-                                contentDescription = "Drag ${song.title} to reorder the queue",
-                                tint = if (isDragging) colors.accent else colors.secondaryText,
-                                modifier = Modifier.size(22.dp),
+                            GlassIconButton(
+                                icon = Icons.Rounded.Close,
+                                contentDescription = "Remove ${song.title} from queue",
+                                onClick = { onRemoveFromQueue(index) },
+                                container = false,
+                                size = 44.dp,
                             )
                         }
-                        GlassIconButton(
-                            icon = Icons.Rounded.Close,
-                            contentDescription = "Remove ${song.title} from queue",
-                            onClick = { onRemoveFromQueue(index) },
-                            container = false,
-                            size = 44.dp,
-                        )
                     }
                 }
             }

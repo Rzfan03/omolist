@@ -260,3 +260,30 @@ interface CachedMetadataDao {
     @Query("DELETE FROM cached_metadata")
     suspend fun clear()
 }
+
+@Dao
+interface QueueDao {
+    @Query("SELECT * FROM queue_state WHERE id = 1 LIMIT 1")
+    suspend fun getState(): QueueStateEntity?
+
+    @Query(
+        """
+        SELECT songs.* FROM queue_items
+        INNER JOIN songs ON songs.id = queue_items.songId
+        ORDER BY queue_items.position ASC
+        """
+    )
+    suspend fun getSongs(): List<SongEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertItems(items: List<QueueItemEntity>)
+
+    @Query("DELETE FROM queue_items")
+    suspend fun clearItems()
+
+    @Upsert
+    suspend fun upsertState(state: QueueStateEntity)
+
+    @Query("DELETE FROM queue_state")
+    suspend fun clearState()
+}
