@@ -18,12 +18,6 @@ jobs:
     name: Build signed release APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
-      OMO_KEYSTORE_PATH: ${{ runner.temp }}/omo-release.jks
-      OMO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      OMO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-      OMO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -31,9 +25,12 @@ jobs:
       - name: Verify release secrets are present
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           missing=0
-          for name in KEYSTORE_BASE64 OMO_KEYSTORE_PASSWORD OMO_KEY_ALIAS OMO_KEY_PASSWORD; do
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             value="${!name}"
             if [ -z "$value" ]; then
               echo "Missing required secret: $name"
@@ -67,13 +64,23 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$OMO_KEYSTORE_PATH"
-          chmod 600 "$OMO_KEYSTORE_PATH"
+          KEYSTORE_PATH="$RUNNER_TEMP/omo-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "OMO_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Run release unit tests
+        env:
+          OMO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OMO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          OMO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew testReleaseUnitTest --stacktrace
 
       - name: Assemble signed release APK
+        env:
+          OMO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OMO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          OMO_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --stacktrace
 
       - name: Verify signature and compute checksum
@@ -112,6 +119,7 @@ jobs:
       - name: Publish GitHub Release
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
