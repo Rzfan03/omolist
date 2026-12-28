@@ -201,6 +201,7 @@ pub fn library_local_songs(state: tauri::State<'_, AppState>) -> Result<Vec<Song
     library::local_songs(&conn)
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub fn library_local_import(
     state: tauri::State<'_, AppState>,

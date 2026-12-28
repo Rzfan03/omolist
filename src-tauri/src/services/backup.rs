@@ -19,7 +19,7 @@ struct BackupPlaylist {
     songs: Vec<Song>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct BackupMedia {
     avatar: Option<String>,
@@ -110,18 +110,8 @@ pub fn export(conn: &Connection, data_dir: &Path) -> Result<String, String> {
         settings: settings::get_settings(conn)?,
         queue: queue::load(conn)?,
         search_history: search_history::list(conn, 200)?,
-        ..Default::default()
     };
     serde_json::to_string_pretty(&data).map_err(|e| e.to_string())
-}
-
-impl Default for BackupMedia {
-    fn default() -> Self {
-        Self {
-            avatar: None,
-            banner: None,
-        }
-    }
 }
 
 impl Default for BackupData {

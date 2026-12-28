@@ -1,9 +1,19 @@
 use crate::domain::models::*;
 use chrono::{Datelike, Duration, Local, NaiveDate, TimeZone, Timelike};
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 
 const TOP_LIMIT: usize = 10;
 const MIN_PERSONALITY_PLAYS: i64 = 5;
+
+type AlbumAggregate = (
+    String,
+    HashMap<String, i64>,
+    Option<String>,
+    i64,
+    i64,
+    i64,
+);
 
 fn start_of_day(date: NaiveDate) -> i64 {
     let naive = date.and_hms_opt(0, 0, 0).unwrap_or_default();
@@ -227,10 +237,7 @@ pub fn compute(
     });
     top_artists.truncate(TOP_LIMIT);
 
-    let mut album_map: HashMap<
-        String,
-        (String, HashMap<String, i64>, Option<String>, i64, i64, i64),
-    > = HashMap::new();
+    let mut album_map: HashMap<String, AlbumAggregate> = HashMap::new();
     for entry in &history {
         let Some(album) = entry
             .song
@@ -320,7 +327,7 @@ pub fn compute(
         let month = month_map.entry(month_key).or_insert((0, 0));
         month.0 += 1;
         month.1 += entry.duration_played_ms.max(0);
-        if hour >= 22 || hour < 5 {
+        if !(5..22).contains(&hour) {
             night_plays += 1;
         }
     }
@@ -380,7 +387,7 @@ pub fn compute(
             )
         })
         .collect();
-    week_recaps.sort_by(|a, b| b.0.cmp(&a.0));
+    week_recaps.sort_by_key(|a| Reverse(a.0));
     let week_recaps: Vec<WrappedPeriodSummary> = week_recaps.into_iter().map(|(_, i)| i).collect();
 
     let mut month_recaps: Vec<((i32, u32), WrappedPeriodSummary)> = month_map
@@ -399,7 +406,7 @@ pub fn compute(
             )
         })
         .collect();
-    month_recaps.sort_by(|a, b| b.0.cmp(&a.0));
+    month_recaps.sort_by_key(|a| Reverse(a.0));
     let month_recaps: Vec<WrappedPeriodSummary> =
         month_recaps.into_iter().map(|(_, i)| i).collect();
 

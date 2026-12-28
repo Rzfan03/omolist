@@ -145,7 +145,7 @@ fn parse_duration_ms(text: &str) -> Option<i64> {
 }
 
 fn find_duration_in_text(text: &str) -> Option<i64> {
-    for token in text.split(|c: char| c == '•' || c == '·' || c == '|' || c == ' ' || c == ',') {
+    for token in text.split(['•', '·', '|', ' ', ',']) {
         let token = token.trim();
         if token.contains(':') && token.chars().all(|c| c.is_ascii_digit() || c == ':') {
             if let Some(ms) = parse_duration_ms(token) {
@@ -406,10 +406,7 @@ fn song_from_item(
 ) -> Song {
     let mut parts: Vec<&str> = item.subtitle.split(" · ").collect();
     if parts.len() > 2 && find_duration_in_text(item.subtitle.as_str()).is_some() {
-        parts = parts
-            .into_iter()
-            .filter(|p| find_duration_in_text(p).is_none())
-            .collect();
+        parts.retain(|p| find_duration_in_text(p).is_none());
     }
     let artist = parts
         .first()
