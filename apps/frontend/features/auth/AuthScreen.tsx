@@ -68,17 +68,20 @@ export function AuthScreen() {
 
   return (
     <main className="omo-viewport-min relative z-10 flex items-center justify-center px-4 py-8 sm:px-6 lg:px-10">
-      <div className="grid w-full max-w-[1060px] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(360px,420px)] lg:gap-14">
-        <div ref={brandRef} className="flex flex-col items-center text-center lg:items-start lg:text-left">
+      <div className="w-full max-w-[420px]">
+        <div ref={brandRef} className="flex flex-col items-center text-center">
           <span className="glass-strong flex h-20 w-20 items-center justify-center rounded-[26px] shadow-2xl">
             <OmoMark className="h-11 w-11" />
           </span>
           <h1 className="mt-6 max-w-[14ch] text-balance text-[34px] font-bold leading-[1.05] tracking-[-0.04em] text-ink sm:text-5xl">
             Music that stays yours.
           </h1>
+          <p className="mt-3 max-w-[36ch] text-sm leading-relaxed text-ink-secondary">
+            A local profile keeps your music on this device.
+          </p>
         </div>
 
-        <GlassCard strong className="p-5 sm:p-7">
+        <GlassCard strong className="mt-6 p-5 sm:p-7">
           <div ref={formRef}>
             <h2 className="text-xl font-semibold tracking-[-0.02em] text-ink">Create a local profile</h2>
 

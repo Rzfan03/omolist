@@ -32,13 +32,13 @@ Fix the cramped fixed-width shell shown in the audit screenshot and make every o
    - Home: direct search field under the header, hero card, responsive shelves; horizontal rails on phone, grids on wide screens where clearer. The customize sheet reorders sections by drag.
    - Search: browse tiles 2 / 4 columns, results with filter tabs, recent searches, prefilled queries from Home, and first-paint loading for seeded queries.
    - Library: sidebar sections + main tab content on `lg`, active row uses glass/ink fill, recent plays rail, grids 2 / 3 / 4 columns.
-   - Profile: 920px canvas, X/Instagram-style header: full-width rounded banner, overlapping avatar bottom-left, icon-only Edit profile button right, left-aligned identity and bio, compact top-track pill, inline stats row, slim Wrapped row. Below, showcase column plus 300px actions column on `lg`; single column on mobile.
+   - Profile: 920px canvas, X/Instagram-style header: full-width rounded banner, overlapping avatar bottom-left, Edit profile button right, left-aligned identity and bio, compact top-track pill, inline stats row, slim Wrapped row. Below, showcase column plus 300px actions column on `lg`; single column on mobile.
    - Profile rejected variants: centered stacked card (owner screenshot) and boxed sticky-sidebar card (second pass). Do not reintroduce them.
    - Playlist detail, album, artist, remote playlist, local music, history: narrow/medium canvases with richer artwork sizing and responsive rows.
    - Settings hub: grouped layout; subpages narrower; storage/backup cards use two columns at `md+` when content is independent.
    - Wrapped: stage and controls side by side on `lg`; page changes slide directionally with GSAP.
    - Full player: mobile vertical; `lg` two-column stage (cover/lyrics flip) and control panel, max width 1180 px. Song title collapses on panel scroll; closing animates toward the visible mini player.
-   - Auth: two-column brand + form on `lg`.
+   - Auth: centered OMO mark and single-column form.
 4. Every screen uses `Page`; no page keeps raw `px-4` at root.
 
 ## Motion architecture

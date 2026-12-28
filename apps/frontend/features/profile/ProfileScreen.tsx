@@ -163,7 +163,7 @@ export function ProfileScreen() {
         </div>
 
         <div className="px-1 sm:px-2">
-          <div className="-mt-12 flex items-end justify-between gap-3 sm:-mt-16">
+          <div className="relative z-10 -mt-12 flex items-end justify-between gap-3 sm:-mt-16">
             <Avatar
               name={displayName}
               path={profile.avatarUri}
@@ -172,11 +172,11 @@ export function ProfileScreen() {
             <GlassButton
               size="sm"
               variant="secondary"
-              className="mb-1 shrink-0"
+              className="mb-1.5 shrink-0 px-4"
               onClick={() => navigate({ name: "editProfile" })}
-              aria-label="Edit profile"
             >
               <Icon icon={faPen} className="h-3 w-3" />
+              <span>Edit profile</span>
             </GlassButton>
           </div>
 

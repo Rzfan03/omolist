@@ -1,12 +1,12 @@
 # OMO Project Progress
 
-Last updated: 2026-12-28 (design, relayout, motion, and copy pass implemented in working tree; awaiting user design approval before commit, push, and CI)
+Last updated: 2026-12-28 (design, relayout, motion, copy pass, drag-to-reorder of home sections, Edit profile button, Library avatar removal, and login relayout implemented in working tree; awaiting user design approval before commit, push, and CI)
 
 ## Overall progress
 
 - Stack on `main`: Tauri 2 shell, Rust backend with SQLite, Next.js 16 static-export frontend (React 19, TypeScript, Tailwind CSS 4, GSAP, Font Awesome).
 - Product surface implemented in code: local profile and media, Home, Search and detail pages, Library, Playlists, Local music, History, full and mini player, queue, lyrics, audio effects, OMO Wrapped, Settings, Backup and restore, Storage, About.
-- Current uncommitted pass: full glass layout relayout across screens, cover-driven ambient background, GSAP motion and reduced-motion handling, copy purge, bug fixes for Search tabs, Home search field, Full player scroll title, Full player minimize transition, and the Profile redesign.
+- Current uncommitted pass: full glass layout relayout across screens, cover-driven ambient background, GSAP motion and reduced-motion handling, copy purge, bug fixes for Search tabs, Home search field, Full player scroll title, Full player minimize transition, the Profile redesign, Edit profile button, Library avatar shortcut removal, drag-to-reorder of Home sections, and the login relayout.
 - Verification: latest completed CI on `a10816d` passed Rust and the Android debug APK, passed frontend typecheck, and failed frontend lint on one unescaped quote in `SearchScreen.tsx`. The current working tree has no CI result and has not been built locally.
 - Release: not tagged; release signing secrets not configured.
 
@@ -34,7 +34,7 @@ Awaiting user approval of the app design and copy before committing, pushing, an
 
 ### Frontend features
 
-- Auth: username-only local profile with validation, error state, and non-secure notice.
+- Auth: centered OMO mark and single-column form, username-only local profile with validation, error state, and non-secure notice.
 - Home: "Listen Now" header with greeting, direct search input to Search, hero card, customizable shelves (Recently played, Continue listening, Quick picks, Recommended songs, albums, artists, Recently added), per-shelf loading/empty/error states, and drag-to-reorder of sections in the customize sheet.
 - Search: debounced queries, category tiles, segmented filter tabs, recent searches, prefilled query route, pagination, album/artist/remote playlist detail pages.
 - Library: Liked, Playlists, Local, History tabs; create playlist sheet; recent plays rail; clear history confirmation; playlist detail with artwork editing, drag reorder, add/remove tracks, delete confirmation.
@@ -55,7 +55,7 @@ Awaiting user approval of the app design and copy before committing, pushing, an
 - Shared UI (`components/ui.tsx`): responsive `Page`, glass panels/buttons/lists, optional `EmptyState.description`, GSAP sheet/dialog/toast motion, measured nav indicator, direct-active glass segmented tabs fixing the disappearing selected label.
 - Full player: responsive two-column desktop layout, collapsed-title scroll behavior with spacer, close/minimize animation toward the visible mini player (`data-mini-surface`), immediate reduced-motion path, capability notices removed.
 - Home: search field added; copy trimmed; section order in the customize sheet is now drag-to-reorder.
-- Profile: centered stacked card replaced per product owner direction with an X/Instagram-style header: full-width rounded banner, overlapping avatar bottom-left, icon-only Edit profile button right, left-aligned display name, handle, and bio, compact top-track pill, inline stats row, slim separate Wrapped row, and showcase plus actions columns from `lg`.
+- Profile: centered stacked card replaced per product owner direction with an X/Instagram-style header: full-width rounded banner, overlapping avatar bottom-left, Edit profile button button right, left-aligned display name, handle, and bio, compact top-track pill, inline stats row, slim separate Wrapped row, and showcase plus actions columns from `lg`.
 - Copy purge across Auth, Home, Search, Library, Local music, Playlist detail, Profile, Edit profile, History, Wrapped, detail screens, Queue, Playlist picker, Lyrics, Settings, About, Audio effects, Backup, Storage, splash, and sidebar. Kept validation, confirmations, honesty and capability facts, license notices.
 - Local Inter variable font fallback wired through `next/font/local`, system SF Pro preferred, license file under `apps/frontend/app/fonts/`.
 - Frontend tests present for LRC parsing and ambient fallback/sampling; run in CI.
