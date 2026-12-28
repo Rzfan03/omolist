@@ -1,8 +1,17 @@
 "use client";
 
-import { faClockRotateLeft, faMagnifyingGlass, faXmark } from "@fortawesome/free-solid-svg-icons";
+import {
+  faClockRotateLeft,
+  faCompactDisc,
+  faListUl,
+  faMagnifyingGlass,
+  faMusic,
+  faUser,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { EmptyState, ErrorState, IconButton, LoadingState, MediaArtwork } from "@/components/ui";
+import { EmptyState, ErrorState, GlassList, LoadingState, MediaArtwork, ScreenHeader, SegmentedTabs } from "@/components/ui";
 import { SongRow } from "@/components/SongRow";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
@@ -17,6 +26,21 @@ const FILTERS: Array<{ value: SearchFilter; label: string }> = [
   { value: "artists", label: "Artists" },
   { value: "playlists", label: "Playlists" },
 ];
+
+const CATEGORY_TILES: Array<{ value: Exclude<SearchFilter, "all">; label: string; icon: IconDefinition }> = [
+  { value: "songs", label: "Songs", icon: faMusic },
+  { value: "albums", label: "Albums", icon: faCompactDisc },
+  { value: "artists", label: "Artists", icon: faUser },
+  { value: "playlists", label: "Playlists", icon: faListUl },
+];
+
+const FILTER_LABELS: Record<SearchFilter, string> = {
+  all: "everything",
+  songs: "songs",
+  albums: "albums",
+  artists: "artists",
+  playlists: "playlists",
+};
 
 export function SearchScreen() {
   const navigate = useAppStore((state) => state.navigate);
@@ -34,6 +58,7 @@ export function SearchScreen() {
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const requestRef = useRef(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -111,19 +136,17 @@ export function SearchScreen() {
 
   return (
     <div className="px-4 pb-4">
-      <div className="mb-4 mt-1">
-        <p className="text-xs text-ink-tertiary">Find songs, albums, artists, and playlists</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink">Search</h1>
-      </div>
+      <ScreenHeader title="Search" />
 
-      <form onSubmit={handleSubmit} className="relative mb-3">
+      <form onSubmit={handleSubmit} className="relative mb-4">
         <label htmlFor="omo-search-input" className="sr-only">
           Search music
         </label>
-        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-tertiary">
+        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-secondary">
           <Icon icon={faMagnifyingGlass} className="h-4 w-4" />
         </span>
         <input
+          ref={inputRef}
           id="omo-search-input"
           type="search"
           inputMode="search"
@@ -139,21 +162,23 @@ export function SearchScreen() {
               setLoading(false);
             }
           }}
-          placeholder="Search music"
-          className="glass h-12 w-full rounded-full border-line pl-11 pr-12 text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-ink/25"
+          placeholder={`Search ${FILTER_LABELS[filter]}`}
+          className="glass h-12 w-full rounded-large pl-11 pr-12 text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-ink/30"
         />
         {query ? (
           <button
             type="button"
             aria-label="Clear search"
+            title="Clear search"
             onClick={() => {
               setQuery("");
               setSubmittedQuery("");
               setItems([]);
               setError(null);
               setLoading(false);
+              inputRef.current?.focus();
             }}
-            className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+            className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
           >
             <Icon icon={faXmark} className="h-4 w-4" />
           </button>
@@ -161,146 +186,149 @@ export function SearchScreen() {
       </form>
 
       {activeQuery ? (
-        <div className="omo-scroll mb-4 flex gap-2 overflow-x-auto pb-1">
-          {FILTERS.map((entry) => (
-            <button
-              key={entry.value}
-              type="button"
-              onClick={() => setFilter(entry.value)}
-              className={cn(
-                "min-h-[44px] shrink-0 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-                filter === entry.value
-                  ? "border-transparent bg-ink text-bg"
-                  : "border-line bg-glass text-ink hover:bg-ink/10",
-              )}
-              aria-pressed={filter === entry.value}
-            >
-              {entry.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          label="Search filters"
+          value={filter}
+          onChange={setFilter}
+          items={FILTERS.map((entry) => ({ id: entry.value, label: entry.label }))}
+          className="mb-4"
+        />
       ) : null}
 
       {!activeQuery ? (
-        <div className="space-y-5">
-          {searchHistory.length > 0 ? (
-            <section>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h2 className="flex items-center gap-2 text-sm font-medium text-ink">
-                  <Icon icon={faClockRotateLeft} className="h-3.5 w-3.5 text-ink-secondary" />
-                  Recent searches
-                </h2>
+        <div className="space-y-6">
+          <section aria-label="Browse by category" className="grid grid-cols-2 gap-3">
+            {CATEGORY_TILES.map((tile) => (
+              <button
+                key={tile.value}
+                type="button"
+                onClick={() => {
+                  setFilter(tile.value);
+                  inputRef.current?.focus();
+                }}
+                className={cn(
+                  "glass relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-large p-4 text-left transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+                  filter === tile.value && "ring-2 ring-ink/40",
+                )}
+              >
+                <span className="text-[15px] font-semibold text-ink">{tile.label}</span>
+                <Icon icon={tile.icon} className="h-8 w-8 self-end text-ink/25" />
+              </button>
+            ))}
+          </section>
+
+          <section>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                <Icon icon={faClockRotateLeft} className="h-3.5 w-3.5 text-ink-secondary" />
+                Recent searches
+              </h2>
+              {searchHistory.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => void clearSearchHistory()}
-                  className="min-h-[44px] rounded-full px-2 text-xs text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                  className="min-h-[44px] rounded-full px-2 text-xs font-medium text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                 >
                   Clear all
                 </button>
-              </div>
-              <div className="space-y-1.5">
+              ) : null}
+            </div>
+            {searchHistory.length === 0 ? (
+              <p className="glass rounded-large px-4 py-3.5 text-sm leading-relaxed text-ink-secondary">
+                No recent searches yet. Type at least two characters to search the public YouTube Music catalog.
+              </p>
+            ) : (
+              <GlassList>
                 {searchHistory.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex items-center gap-1 rounded-medium border border-line bg-glass px-1.5"
-                  >
+                  <div key={entry.id} className="flex items-center gap-1 pl-2 pr-1">
                     <button
                       type="button"
                       onClick={() => runSearch(entry.query)}
-                      className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 rounded-medium px-2 text-left text-sm text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                      className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-medium px-2 text-left text-sm text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                     >
                       <Icon icon={faMagnifyingGlass} className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" />
                       <span className="truncate">{entry.query}</span>
                     </button>
-                    <IconButton
-                      icon={faXmark}
-                      label={`Remove ${entry.query} from search history`}
-                      size="sm"
+                    <button
+                      type="button"
+                      aria-label={`Remove ${entry.query} from search history`}
+                      title="Remove"
                       onClick={() => void removeSearchHistory(entry.id)}
-                    />
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                    >
+                      <Icon icon={faXmark} className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 ))}
-              </div>
-            </section>
-          ) : (
-            <EmptyState
-              icon={faMagnifyingGlass}
-              title="Search music"
-              description="Type at least two characters to search public YouTube Music catalog and play available tracks."
-            />
-          )}
-
-          <section className="grid grid-cols-2 gap-2">
-            {["Lo-fi focus", "Night drive", "New releases", "Acoustic morning"].map((suggestion) => (
-              <button
-                key={suggestion}
-                type="button"
-                onClick={() => runSearch(suggestion)}
-                className="glass flex min-h-[64px] items-center rounded-large px-3.5 text-left text-sm font-medium text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-              >
-                {suggestion}
-              </button>
-            ))}
+              </GlassList>
+            )}
           </section>
         </div>
       ) : loading ? (
         <LoadingState label="Searching" />
       ) : error ? (
         <ErrorState message={error} onRetry={() => setRevision((value) => value + 1)} />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && submittedQuery ? (
         <EmptyState
           icon={faMagnifyingGlass}
           title="No results"
           description={`Nothing matched "${submittedQuery}" in this filter. Try a different spelling or filter.`}
         />
+      ) : !submittedQuery ? (
+        <p className="glass rounded-large px-4 py-3.5 text-sm leading-relaxed text-ink-secondary" role="status">
+          Searching for "{query.trim()}".
+        </p>
       ) : (
-        <div className="space-y-5 pb-2">
+        <div className="space-y-6 pb-2">
           {songs.length > 0 ? (
             <section>
-              <h2 className="mb-1.5 px-1 text-sm font-medium text-ink-secondary">Songs</h2>
-              <div className="space-y-0.5">
+              <h2 className="mb-1.5 px-1 text-[15px] font-semibold text-ink">Songs</h2>
+              <GlassList className="px-1 py-1">
                 {songs.map((song, index) => (
                   <SongRow
                     key={song.id}
                     song={song}
                     showArtwork
+                    className=""
                     onPlay={() => playContext(songs, index)}
                   />
                 ))}
-              </div>
+              </GlassList>
             </section>
           ) : null}
 
           {others.length > 0 ? (
             <section>
-              <h2 className="mb-1.5 px-1 text-sm font-medium text-ink-secondary">More results</h2>
-              <div className="space-y-1">
+              <h2 className="mb-1.5 px-1 text-[15px] font-semibold text-ink">
+                {filter === "all" ? "More results" : "Results"}
+              </h2>
+              <GlassList className="px-1 py-1">
                 {others.map((item) => (
                   <button
                     key={`${item.kind}-${item.id}`}
                     type="button"
                     onClick={() => openItem(item)}
-                    className="flex min-h-[64px] w-full items-center gap-3 rounded-medium px-1.5 py-1 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                    className="flex min-h-[64px] w-full items-center gap-3 rounded-medium px-2 py-1.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                   >
                     <MediaArtwork
                       path={item.artworkUrl}
                       alt={item.title}
-                      className={cn("h-12 w-12", item.kind === "artist" && "rounded-full")}
+                      className={cn("h-12 w-12 rounded-[12px]", item.kind === "artist" && "rounded-full")}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-ink">{item.title}</span>
-                      <span className="mt-0.5 block truncate text-xs text-ink-tertiary">
+                      <span className="block truncate text-sm font-semibold text-ink">{item.title}</span>
+                      <span className="mt-0.5 block truncate text-xs text-ink-secondary">
                         {item.subtitle}
                         {item.subtitle2 ? ` · ${item.subtitle2}` : ""}
                         {item.durationMs ? ` · ${formatDuration(item.durationMs)}` : ""}
                       </span>
                     </span>
-                    <span className="shrink-0 rounded-full border border-line bg-glass px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-ink-tertiary">
+                    <span className="shrink-0 rounded-full bg-ink/10 px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
                       {item.kind}
                     </span>
                   </button>
                 ))}
-              </div>
+              </GlassList>
             </section>
           ) : null}
         </div>

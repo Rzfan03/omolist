@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+@layer base {
+  .svg-inline--fa {
+    box-sizing: content-box;
+    display: var(--fa-display, inline-block);
+    height: 1em;
+    width: 1em;
+    flex-shrink: 0;
+    overflow: visible;
+    vertical-align: -0.125em;
+  }
+}
+
 @theme inline {
   --color-bg: rgb(var(--omo-bg));
   --color-bg-secondary: rgb(var(--omo-bg-secondary));
@@ -9,47 +21,51 @@
   --color-ink-secondary: rgb(var(--omo-text-secondary));
   --color-ink-tertiary: rgb(var(--omo-text-tertiary));
   --color-line: rgb(var(--omo-divider));
-  --color-glass: rgb(var(--omo-glass));
+  --color-glass: rgb(var(--omo-glass) / var(--omo-glass-alpha));
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --radius-small: 8px;
-  --radius-medium: 12px;
-  --radius-large: 18px;
-  --radius-xl: 24px;
-  --radius-sheet: 28px;
+  --radius-small: 10px;
+  --radius-medium: 14px;
+  --radius-large: 20px;
+  --radius-xl: 26px;
+  --radius-sheet: 30px;
 }
 
 :root {
-  --omo-bg: 9 9 9;
-  --omo-bg-secondary: 16 16 16;
+  color-scheme: dark;
+  --omo-bg: 7 7 7;
+  --omo-bg-secondary: 14 14 14;
   --omo-surface: 20 20 20;
   --omo-elevated: 28 28 28;
   --omo-text: 255 255 255;
-  --omo-text-secondary: 160 160 160;
-  --omo-text-tertiary: 112 112 112;
+  --omo-text-secondary: 190 190 190;
+  --omo-text-tertiary: 150 150 150;
   --omo-divider: 41 41 41;
   --omo-glass: 255 255 255;
-  --omo-glass-alpha: 0.08;
-  --omo-glass-strong-alpha: 0.14;
+  --omo-glass-alpha: 0.09;
+  --omo-glass-strong-alpha: 0.16;
   --omo-border: 255 255 255;
-  --omo-border-alpha: 0.14;
+  --omo-border-alpha: 0.16;
   --omo-blur: 28px;
+  --omo-scrim: 0 0 0;
 }
 
 [data-theme="light"] {
-  --omo-bg: 245 245 245;
-  --omo-bg-secondary: 238 238 238;
+  color-scheme: light;
+  --omo-bg: 244 244 244;
+  --omo-bg-secondary: 236 236 236;
   --omo-surface: 255 255 255;
   --omo-elevated: 255 255 255;
   --omo-text: 17 17 17;
-  --omo-text-secondary: 112 112 112;
-  --omo-text-tertiary: 130 130 130;
-  --omo-divider: 229 229 229;
+  --omo-text-secondary: 82 82 82;
+  --omo-text-tertiary: 100 100 100;
+  --omo-divider: 219 219 219;
   --omo-glass: 255 255 255;
-  --omo-glass-alpha: 0.62;
+  --omo-glass-alpha: 0.64;
   --omo-glass-strong-alpha: 0.82;
   --omo-border: 0 0 0;
-  --omo-border-alpha: 0.08;
+  --omo-border-alpha: 0.1;
+  --omo-scrim: 17 17 17;
 }
 
 * {
@@ -66,6 +82,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -84,12 +102,20 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
   cursor: not-allowed;
 }
 
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
 ::selection {
-  background: rgb(var(--omo-text) / 0.18);
+  background: rgb(var(--omo-text) / 0.2);
 }
 
 .omo-scroll {
@@ -104,6 +130,7 @@ button:disabled {
 .glass {
   background: rgb(var(--omo-glass) / var(--omo-glass-alpha));
   border: 1px solid rgb(var(--omo-border) / var(--omo-border-alpha));
+  box-shadow: inset 0 1px 0 rgb(var(--omo-text) / 0.06);
   -webkit-backdrop-filter: blur(var(--omo-blur)) saturate(140%);
   backdrop-filter: blur(var(--omo-blur)) saturate(140%);
 }
@@ -111,6 +138,9 @@ button:disabled {
 .glass-strong {
   background: rgb(var(--omo-glass) / var(--omo-glass-strong-alpha));
   border: 1px solid rgb(var(--omo-border) / var(--omo-border-alpha));
+  box-shadow:
+    inset 0 1px 0 rgb(var(--omo-text) / 0.1),
+    0 24px 70px rgb(0 0 0 / 0.24);
   -webkit-backdrop-filter: blur(var(--omo-blur)) saturate(140%);
   backdrop-filter: blur(var(--omo-blur)) saturate(140%);
 }
@@ -118,8 +148,26 @@ button:disabled {
 .glass-pill {
   background: rgb(var(--omo-glass) / var(--omo-glass-alpha));
   border: 1px solid rgb(var(--omo-border) / var(--omo-border-alpha));
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+.player-stage {
+  --omo-bg: 7 7 7;
+  --omo-bg-secondary: 14 14 14;
+  --omo-surface: 20 20 20;
+  --omo-elevated: 28 28 28;
+  --omo-text: 255 255 255;
+  --omo-text-secondary: 196 196 196;
+  --omo-text-tertiary: 156 156 156;
+  --omo-divider: 52 52 52;
+  --omo-glass: 255 255 255;
+  --omo-glass-alpha: 0.12;
+  --omo-glass-strong-alpha: 0.2;
+  --omo-border: 255 255 255;
+  --omo-border-alpha: 0.18;
+  --omo-scrim: 0 0 0;
+  color-scheme: dark;
 }
 
 .omo-blur-soft {
@@ -139,7 +187,7 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: rgb(var(--omo-text) / 0.18);
+  background: rgb(var(--omo-text) / 0.2);
 }
 
 input[type="range"]::-webkit-slider-thumb {
@@ -156,7 +204,7 @@ input[type="range"]::-webkit-slider-thumb {
 input[type="range"]::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: rgb(var(--omo-text) / 0.18);
+  background: rgb(var(--omo-text) / 0.2);
 }
 
 input[type="range"]::-moz-range-thumb {
@@ -194,6 +242,8 @@ input[type="range"]::-moz-range-thumb {
 [data-reduced-transparency="true"] .glass-strong,
 [data-reduced-transparency="true"] .glass-pill {
   background: rgb(var(--omo-surface));
+  border-color: rgb(var(--omo-divider));
+  box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

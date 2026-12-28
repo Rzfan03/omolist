@@ -29,8 +29,8 @@ function Section({
 }) {
   return (
     <section className="mb-5">
-      <h2 className="mb-1 px-1 text-xs font-medium uppercase tracking-[0.14em] text-ink-tertiary">{title}</h2>
-      {description ? <p className="mb-2 px-1 text-xs leading-relaxed text-ink-tertiary">{description}</p> : null}
+      <h2 className="mb-1.5 px-2 text-[13px] font-semibold text-ink-secondary">{title}</h2>
+      {description ? <p className="mb-2 px-2 text-xs leading-relaxed text-ink-tertiary">{description}</p> : null}
       <GlassCard className="space-y-1 px-4 py-2">{children}</GlassCard>
     </section>
   );

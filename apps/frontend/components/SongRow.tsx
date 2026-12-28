@@ -49,7 +49,7 @@ export function SongRow({
     <>
       <div
         className={cn(
-          "group flex items-center gap-2 rounded-medium px-1.5 py-1 transition-colors",
+          "group flex items-center gap-1 rounded-medium px-1 transition-colors",
           isCurrent ? "bg-ink/10" : "hover:bg-ink/5",
           className,
         )}
@@ -57,20 +57,22 @@ export function SongRow({
         <button
           type="button"
           onClick={() => (onPlay ? onPlay() : playSong(song))}
-          className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-medium px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-medium px-1.5 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
           aria-label={`Play ${song.title} by ${song.artist}`}
         >
           {typeof index === "number" ? (
             <span className="w-5 shrink-0 text-center text-xs tabular-nums text-ink-tertiary">
-              {isCurrent && playing ? <Icon icon={faPlay} className="inline h-2.5 w-2.5" /> : index + 1}
+              {isCurrent && playing ? <Icon icon={faPlay} className="inline h-2.5 w-2.5 text-ink" /> : index + 1}
             </span>
           ) : null}
-          {showArtwork ? <MediaArtwork path={song.artworkUrl} alt={song.title} className="h-11 w-11" /> : null}
+          {showArtwork ? (
+            <MediaArtwork path={song.artworkUrl} alt={song.title} className="h-11 w-11 rounded-[12px]" />
+          ) : null}
           <span className="min-w-0 flex-1">
-            <span className={cn("block truncate text-sm font-medium", isCurrent ? "text-ink" : "text-ink")}>
+            <span className={cn("block truncate text-sm font-semibold", isCurrent ? "text-ink" : "text-ink")}>
               {song.title}
             </span>
-            <span className="mt-0.5 block truncate text-xs text-ink-tertiary">{subtitle}</span>
+            <span className="mt-0.5 block truncate text-xs text-ink-secondary">{subtitle}</span>
           </span>
         </button>
         <span className="hidden shrink-0 items-center gap-1 text-[11px] tabular-nums text-ink-tertiary sm:flex">
@@ -82,7 +84,10 @@ export function SongRow({
           aria-label={liked ? `Remove ${song.title} from Liked Songs` : `Like ${song.title}`}
           title={liked ? "Unlike" : "Like"}
           onClick={() => void toggleLike(song)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          className={cn(
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+            liked ? "text-ink" : "text-ink-secondary hover:text-ink",
+          )}
         >
           <Icon icon={liked ? faHeartSolid : faHeart} className="h-4 w-4" />
         </button>
@@ -91,13 +96,13 @@ export function SongRow({
           aria-label={`More actions for ${song.title}`}
           title="More"
           onClick={() => setMenuOpen(true)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
         >
           <Icon icon={faEllipsisVertical} className="h-4 w-4" />
         </button>
       </div>
       <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={song.title}>
-        <p className="-mt-1 pb-3 text-xs text-ink-tertiary">{song.artist}</p>
+        <p className="-mt-1 pb-3 text-xs text-ink-secondary">{song.artist}</p>
         <div className="space-y-1">
           <MenuAction
             icon={faPlay}
@@ -161,9 +166,9 @@ export function MenuAction({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex min-h-[48px] w-full items-center gap-3 rounded-medium px-3 text-left text-sm text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-40"
+      className="flex min-h-[48px] w-full items-center gap-3 rounded-medium px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-40"
     >
-      <Icon icon={icon} className="h-4 w-4 w-4 shrink-0 text-ink-secondary" />
+      <Icon icon={icon} className="h-4 w-4 shrink-0 text-ink-secondary" />
       <span>{label}</span>
     </button>
   );

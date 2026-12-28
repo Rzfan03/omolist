@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  faChevronRight,
   faClockRotateLeft,
   faFileAudio,
   faHeart,
@@ -14,34 +15,35 @@ import { useMemo, useState } from "react";
 import { PlaylistCover } from "@/components/cards";
 import { SongRow } from "@/components/SongRow";
 import {
+  Avatar,
   ConfirmDialog,
   EmptyState,
   GlassButton,
   GlassCard,
+  GlassList,
+  IconButton,
   MediaArtwork,
+  ScreenHeader,
+  SectionHeader,
   Sheet,
   TextInput,
 } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
+import type { Song } from "@/lib/types";
 import { cn, formatDateTime, formatDuration, safeError } from "@/lib/utils";
 
 type LibraryTab = "liked" | "playlists" | "local" | "history";
 
-const TABS: Array<{ id: LibraryTab; label: string }> = [
-  { id: "liked", label: "Liked" },
-  { id: "playlists", label: "Playlists" },
-  { id: "local", label: "Local" },
-  { id: "history", label: "History" },
-];
-
 export function LibraryScreen() {
+  const profile = useAppStore((state) => state.profile);
   const liked = useAppStore((state) => state.liked);
   const playlists = useAppStore((state) => state.playlists);
   const localSongs = useAppStore((state) => state.localSongs);
   const history = useAppStore((state) => state.history);
   const navigate = useAppStore((state) => state.navigate);
+  const switchTab = useAppStore((state) => state.switchTab);
   const playContext = useAppStore((state) => state.playContext);
   const shuffleQueue = useAppStore((state) => state.shuffleQueue);
   const createPlaylist = useAppStore((state) => state.createPlaylist);
@@ -63,7 +65,34 @@ export function LibraryScreen() {
     [playlists, favoritesOnly],
   );
 
+  const recentSongs = useMemo(() => {
+    const seen = new Set<string>();
+    const songs: Song[] = [];
+    for (const entry of history) {
+      if (!seen.has(entry.song.id)) {
+        seen.add(entry.song.id);
+        songs.push(entry.song);
+        if (songs.length >= 6) {
+          break;
+        }
+      }
+    }
+    return songs;
+  }, [history]);
+
   const totalLikedMs = useMemo(() => liked.reduce((total, song) => total + (song.durationMs || 0), 0), [liked]);
+
+  const sectionRows: Array<{
+    id: LibraryTab;
+    label: string;
+    count: number;
+    icon: Parameters<typeof Icon>[0]["icon"];
+  }> = [
+    { id: "liked", label: "Liked Songs", count: liked.length, icon: faHeart },
+    { id: "playlists", label: "Playlists", count: playlists.length, icon: faListUl },
+    { id: "local", label: "Local Music", count: localSongs.length, icon: faFileAudio },
+    { id: "history", label: "History", count: history.length, icon: faClockRotateLeft },
+  ];
 
   async function handleCreate() {
     if (creating) {
@@ -109,36 +138,102 @@ export function LibraryScreen() {
 
   return (
     <div className="px-4 pb-4">
-      <div className="mb-4 mt-1 flex items-end justify-between gap-3">
-        <div>
-          <p className="text-xs text-ink-tertiary">Saved on this device</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink">Library</h1>
-        </div>
-        <GlassButton size="sm" onClick={() => setCreateOpen(true)}>
-          <Icon icon={faPlus} className="h-3.5 w-3.5" />
-          New playlist
-        </GlassButton>
-      </div>
+      <ScreenHeader
+        title="Library"
+        action={
+          <>
+            <IconButton icon={faPlus} label="New playlist" onClick={() => setCreateOpen(true)} />
+            <button
+              type="button"
+              onClick={() => switchTab({ name: "profile" })}
+              aria-label="Open profile"
+              title="Profile"
+              className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+            >
+              <Avatar
+                name={profile?.displayName || profile?.username || "Profile"}
+                path={profile?.avatarUri}
+                className="h-11 w-11 text-sm"
+              />
+            </button>
+          </>
+        }
+      />
 
-      <div className="omo-scroll mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Library sections">
-        {TABS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === entry.id}
-            onClick={() => setTab(entry.id)}
-            className={cn(
-              "min-h-[44px] shrink-0 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-              tab === entry.id
-                ? "border-transparent bg-ink text-bg"
-                : "border-line bg-glass text-ink hover:bg-ink/10",
-            )}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
+      <GlassList className="mb-5">
+        {sectionRows.map((row) => {
+          const selected = tab === row.id;
+          return (
+            <button
+              key={row.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setTab(row.id)}
+              className={cn(
+                "flex min-h-[52px] w-full items-center gap-3 px-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+                selected ? "bg-ink/10" : "hover:bg-ink/5",
+              )}
+            >
+              <Icon
+                icon={row.icon}
+                className={cn("h-4 w-4 shrink-0", selected ? "text-ink" : "text-ink-secondary")}
+              />
+              <span className="flex-1 text-[15px] font-semibold text-ink">{row.label}</span>
+              <span className="text-xs tabular-nums text-ink-tertiary">{row.count}</span>
+              <Icon icon={faChevronRight} className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" />
+            </button>
+          );
+        })}
+      </GlassList>
+
+      <section className="mb-6">
+        <SectionHeader
+          title="Recently Played"
+          action={
+            history.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => navigate({ name: "history" })}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-2 text-xs font-medium text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+              >
+                See all
+                <Icon icon={faChevronRight} className="h-3 w-3" />
+              </button>
+            ) : undefined
+          }
+        />
+        {recentSongs.length > 0 ? (
+          <div className="omo-scroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+            {recentSongs.map((song, index) => (
+              <button
+                key={song.id}
+                type="button"
+                onClick={() => playContext(recentSongs, index)}
+                className="group relative h-40 w-40 shrink-0 overflow-hidden rounded-[20px] border border-line text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                aria-label={`Play ${song.title} by ${song.artist}`}
+              >
+                <MediaArtwork
+                  path={song.artworkUrl}
+                  alt={song.title}
+                  className="h-full w-full rounded-none border-0"
+                />
+                <span
+                  className="pointer-events-none absolute inset-x-0 bottom-0 block h-24 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
+                  aria-hidden="true"
+                />
+                <span className="pointer-events-none absolute inset-x-3 bottom-3 block">
+                  <span className="block truncate text-sm font-semibold text-white">{song.title}</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-white/80">{song.artist}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="glass rounded-[18px] px-4 py-3.5 text-sm leading-relaxed text-ink-secondary">
+            Tracks you play will appear here as large tiles for quick access.
+          </p>
+        )}
+      </section>
 
       {tab === "liked" ? (
         liked.length === 0 ? (
@@ -147,16 +242,18 @@ export function LibraryScreen() {
             title="No liked songs yet"
             description="Tap the heart on any song to keep it here for quick listening."
             action={
-              <GlassButton size="sm" variant="secondary" onClick={() => useAppStore.getState().switchTab({ name: "search" })}>
+              <GlassButton size="sm" variant="secondary" onClick={() => switchTab({ name: "search" })}>
                 Find music
               </GlassButton>
             }
           />
         ) : (
-          <div className="space-y-4">
-            <GlassCard className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="space-y-3">
+            <GlassCard className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-ink">{liked.length} liked songs</p>
+                <p className="text-sm font-semibold text-ink">
+                  {liked.length} {liked.length === 1 ? "liked song" : "liked songs"}
+                </p>
                 <p className="mt-0.5 text-xs text-ink-tertiary">{formatDuration(totalLikedMs)} total</p>
               </div>
               <div className="flex shrink-0 gap-2">
@@ -166,21 +263,22 @@ export function LibraryScreen() {
                 <GlassButton
                   size="sm"
                   variant="secondary"
+                  aria-label="Shuffle liked songs"
+                  title="Shuffle liked songs"
                   onClick={() => {
                     playContext(liked, 0);
                     shuffleQueue();
                   }}
                 >
                   <Icon icon={faShuffle} className="h-3.5 w-3.5" />
-                  Shuffle
                 </GlassButton>
               </div>
             </GlassCard>
-            <div className="space-y-0.5">
+            <GlassList className="px-1 py-1">
               {liked.map((song, index) => (
                 <SongRow key={song.id} song={song} index={index} onPlay={() => playLiked(index)} />
               ))}
-            </div>
+            </GlassList>
           </div>
         )
       ) : null}
@@ -219,22 +317,22 @@ export function LibraryScreen() {
               }
             />
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5">
               {visiblePlaylists.map((playlist) => (
                 <button
                   key={playlist.id}
                   type="button"
                   onClick={() => navigate({ name: "playlist", id: playlist.id })}
-                  className="group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded-large"
+                  className="group text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 rounded-large"
                 >
                   <PlaylistCover
                     title={playlist.name}
                     artworkUrl={playlist.artworkUri}
-                    className="aspect-square w-full transition-transform duration-200 group-active:scale-[0.98]"
+                    className="w-full transition-transform duration-200 group-active:scale-[0.98]"
                   />
                   <div className="mt-2 flex items-start gap-1.5">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{playlist.name}</p>
+                      <p className="truncate text-sm font-semibold text-ink">{playlist.name}</p>
                       <p className="mt-0.5 text-xs text-ink-tertiary">
                         {playlist.trackCount} {playlist.trackCount === 1 ? "track" : "tracks"}
                       </p>
@@ -263,10 +361,12 @@ export function LibraryScreen() {
             }
           />
         ) : (
-          <div className="space-y-4">
-            <GlassCard className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="space-y-3">
+            <GlassCard className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div>
-                <p className="text-sm font-medium text-ink">{localSongs.length} local tracks</p>
+                <p className="text-sm font-semibold text-ink">
+                  {localSongs.length} local {localSongs.length === 1 ? "track" : "tracks"}
+                </p>
                 <p className="mt-0.5 text-xs text-ink-tertiary">Stored inside OMO app storage</p>
               </div>
               <div className="flex shrink-0 gap-2">
@@ -278,20 +378,22 @@ export function LibraryScreen() {
                 </GlassButton>
               </div>
             </GlassCard>
-            <div className="space-y-0.5">
+            <GlassList className="px-1 py-1">
               {localSongs.map((song, index) => (
                 <SongRow key={song.id} song={song} index={index} onPlay={() => playContext(localSongs, index)} />
               ))}
-            </div>
+            </GlassList>
           </div>
         )
       ) : null}
 
       {tab === "history" ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-ink-tertiary">
-              {history.length > 0 ? `${history.length} recent plays` : "No listening history"}
+            <p className="text-[13px] text-ink-secondary">
+              {history.length > 0
+                ? `${history.length} recent ${history.length === 1 ? "play" : "plays"}`
+                : "No listening history"}
             </p>
             {history.length > 0 ? (
               <GlassButton variant="secondary" size="sm" onClick={() => setClearHistoryOpen(true)}>
@@ -307,18 +409,18 @@ export function LibraryScreen() {
               description="Tracks you listen to are recorded here and feed OMO Wrapped. You can turn history off in settings."
             />
           ) : (
-            <div className="space-y-1">
+            <GlassList className="px-1 py-1">
               {history.map((entry) => (
                 <button
                   key={entry.id}
                   type="button"
                   onClick={() => playContext([entry.song], 0)}
-                  className="flex min-h-[64px] w-full items-center gap-3 rounded-medium px-1.5 py-1 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                  className="flex min-h-[64px] w-full items-center gap-3 rounded-medium px-2 py-1.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                 >
-                  <MediaArtwork path={entry.song.artworkUrl} alt={entry.song.title} className="h-11 w-11" />
+                  <MediaArtwork path={entry.song.artworkUrl} alt={entry.song.title} className="h-11 w-11 rounded-[12px]" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-ink">{entry.song.title}</span>
-                    <span className="mt-0.5 block truncate text-xs text-ink-tertiary">{entry.song.artist}</span>
+                    <span className="block truncate text-sm font-semibold text-ink">{entry.song.title}</span>
+                    <span className="mt-0.5 block truncate text-xs text-ink-secondary">{entry.song.artist}</span>
                   </span>
                   <span className="shrink-0 text-right text-[11px] leading-relaxed text-ink-tertiary">
                     <span className="block">{formatDateTime(entry.playedAt)}</span>
@@ -328,7 +430,7 @@ export function LibraryScreen() {
                   </span>
                 </button>
               ))}
-            </div>
+            </GlassList>
           )}
         </div>
       ) : null}

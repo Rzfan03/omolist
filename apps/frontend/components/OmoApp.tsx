@@ -1,10 +1,9 @@
 "use client";
 
 import {
-  faCompass,
   faHouse,
   faMagnifyingGlass,
-  faRectangleList,
+  faMusic,
   faUser,
 } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
@@ -42,7 +41,7 @@ import { cn, isEditableTarget } from "@/lib/utils";
 const NAV_ITEMS: Array<{ tab: TabName; label: string; icon: IconDefinition }> = [
   { tab: "home", label: "Home", icon: faHouse },
   { tab: "search", label: "Search", icon: faMagnifyingGlass },
-  { tab: "library", label: "Library", icon: faRectangleList },
+  { tab: "library", label: "Library", icon: faMusic },
   { tab: "profile", label: "Profile", icon: faUser },
 ];
 
@@ -153,16 +152,18 @@ function SplashScreen({ error, onRetry }: { error: string | null; onRetry: () =>
   return (
     <main className="flex min-h-[100dvh] items-center justify-center px-6">
       <div className="flex w-full max-w-[340px] flex-col items-center text-center">
-        <OmoMark className="h-16 w-16" />
-        <h1 className="mt-5 text-2xl font-semibold tracking-[-0.02em] text-ink">OMO</h1>
+        <span className="glass flex h-20 w-20 items-center justify-center rounded-[26px]">
+          <OmoMark className="h-10 w-10" />
+        </span>
+        <h1 className="mt-5 text-[30px] font-bold tracking-[-0.03em] text-ink">OMO</h1>
         {error ? (
           <div className="glass mt-5 w-full rounded-xl px-4 py-4" role="alert">
-            <p className="text-xs uppercase tracking-[0.16em] text-ink-tertiary">Startup problem</p>
+            <p className="text-sm font-semibold text-ink">Startup problem</p>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{error}</p>
             <button
               type="button"
               onClick={onRetry}
-              className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 text-sm font-medium text-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+              className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 text-sm font-semibold text-bg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
             >
               Try again
             </button>
@@ -172,7 +173,7 @@ function SplashScreen({ error, onRetry }: { error: string | null; onRetry: () =>
             <div className="mt-5 h-1 w-24 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
               <div className="h-full w-1/2 animate-pulse rounded-full bg-ink" />
             </div>
-            <p className="mt-3 text-xs text-ink-tertiary" role="status">
+            <p className="mt-3 text-xs text-ink-secondary" role="status">
               Opening your local library
             </p>
           </>
@@ -232,7 +233,6 @@ export default function OmoApp() {
   const route = useAppStore((state) => state.route);
   const currentSong = useAppStore(selectCurrentSong);
   const switchTab = useAppStore((state) => state.switchTab);
-  const init = useAppStore((state) => state.init);
 
   useAppEffects();
 
@@ -266,75 +266,81 @@ export default function OmoApp() {
   }
 
   return (
-    <div className="relative mx-auto flex h-[100dvh] w-full max-w-[520px] flex-col overflow-hidden bg-bg">
-      <main className="omo-scroll relative flex-1 overflow-y-auto overscroll-contain pt-[max(0.25rem,env(safe-area-inset-top))]">
-        <RouteView />
-        <div className={cn("shrink-0", currentSong ? "h-[168px]" : "h-[104px]")} aria-hidden="true" />
-      </main>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-        <div className="pointer-events-auto">
-          <MiniPlayer />
-          <nav
-            aria-label="Primary"
-            className="border-t border-line bg-bg/90 pb-[max(0.4rem,env(safe-area-inset-bottom))] backdrop-blur-xl"
-          >
-            <div className="mx-auto grid max-w-[520px] grid-cols-4 px-2 pt-1">
-              {NAV_ITEMS.map((item) => {
-                const active = activeTab === item.tab;
-                const routeForTab =
-                  item.tab === "home"
-                    ? ({ name: "home" } as const)
-                    : item.tab === "search"
-                      ? ({ name: "search" } as const)
-                      : item.tab === "library"
-                        ? ({ name: "library" } as const)
-                        : ({ name: "profile" } as const);
-                return (
-                  <button
-                    key={item.tab}
-                    type="button"
-                    onClick={() => {
-                      if (useAppStore.getState().playerOpen) {
-                        useAppStore.getState().setPlayerOpen(false);
-                      }
-                      switchTab(routeForTab);
-                    }}
-                    aria-current={active ? "page" : undefined}
-                    aria-label={item.label}
-                    className={cn(
-                      "flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-medium text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-                      active ? "text-ink" : "text-ink-tertiary hover:text-ink-secondary",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex h-8 w-12 items-center justify-center rounded-full transition-colors",
-                        active && "bg-ink/10",
-                      )}
-                    >
-                      <Icon icon={item.icon} className="h-[18px] w-[18px]" />
-                    </span>
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        </div>
+    <div className="relative flex min-h-[100dvh] justify-center overflow-hidden bg-bg">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -left-32 top-[-12%] h-[440px] w-[440px] rounded-full bg-ink/[0.08] blur-[110px]" />
+        <div className="absolute -right-28 top-[32%] h-[400px] w-[400px] rounded-full bg-ink/[0.06] blur-[120px]" />
+        <div className="absolute bottom-[-14%] left-1/2 h-[340px] w-[340px] -translate-x-1/2 rounded-full bg-ink/[0.05] blur-[110px]" />
       </div>
+      <div className="relative flex h-[100dvh] w-full max-w-[440px] flex-col overflow-hidden bg-bg/70 backdrop-blur-[2px] sm:border-x sm:border-line">
+        <main className="omo-scroll relative flex-1 overflow-y-auto overscroll-contain pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <RouteView />
+          <div className={cn("shrink-0", currentSong ? "h-[164px]" : "h-[92px]")} aria-hidden="true" />
+        </main>
 
-      <FullPlayer />
-      <QueueSheet />
-      <PlaylistPicker />
-      <ToastHost />
-      {booting ? (
-        <div className="pointer-events-none fixed inset-x-0 top-2 z-[60] flex justify-center">
-          <span className="glass-strong inline-flex min-h-[36px] items-center rounded-full px-3 text-xs text-ink-secondary">
-            Refreshing
-          </span>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+          <div className="pointer-events-auto">
+            <MiniPlayer />
+            <div className="px-3">
+              <nav
+                aria-label="Primary"
+                className="glass-strong mx-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-full max-w-[416px] rounded-full p-1.5 shadow-2xl"
+              >
+                <div className="grid grid-cols-4 gap-1">
+                  {NAV_ITEMS.map((item) => {
+                    const active = activeTab === item.tab;
+                    const routeForTab =
+                      item.tab === "home"
+                        ? ({ name: "home" } as const)
+                        : item.tab === "search"
+                          ? ({ name: "search" } as const)
+                          : item.tab === "library"
+                            ? ({ name: "library" } as const)
+                            : ({ name: "profile" } as const);
+                    return (
+                      <a
+                        key={item.tab}
+                        href={`#${item.tab}`}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          if (useAppStore.getState().playerOpen) {
+                            useAppStore.getState().setPlayerOpen(false);
+                          }
+                          switchTab(routeForTab);
+                        }}
+                        aria-current={active ? "page" : undefined}
+                        aria-label={item.label}
+                        title={item.label}
+                        className={cn(
+                          "flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-full text-[10px] font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+                          active
+                            ? "bg-ink text-bg shadow-sm"
+                            : "text-ink-secondary hover:bg-ink/10 hover:text-ink",
+                        )}
+                      >
+                        <Icon icon={item.icon} className="h-[18px] w-[18px]" />
+                        <span>{item.label}</span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </nav>
+            </div>
+          </div>
         </div>
-      ) : null}
+
+        <FullPlayer />
+        <QueueSheet />
+        <PlaylistPicker />
+        <ToastHost />
+        {booting ? (
+          <div className="pointer-events-none fixed inset-x-0 top-2 z-[60] flex justify-center">
+            <span className="glass-strong inline-flex min-h-[36px] items-center rounded-full px-3 text-xs text-ink-secondary">
+              Refreshing
+            </span>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

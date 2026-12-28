@@ -81,9 +81,9 @@ function SortablePlaylistRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-1 rounded-medium border border-line bg-surface pr-1",
+        "flex items-center gap-1 rounded-[16px] border border-transparent pr-1 transition-colors hover:bg-ink/5",
         isCurrent && "bg-ink/10",
-        isDragging && "shadow-2xl ring-1 ring-ink/20",
+        isDragging && "glass-strong border-line shadow-2xl",
       )}
     >
       <button
@@ -355,20 +355,28 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
         </div>
       </div>
 
-      <div className="mb-5 flex items-end gap-4">
-        <MediaArtwork path={playlist.artworkUri} alt={playlist.name} icon={faListUl} className="h-32 w-32 rounded-xl" />
-        <div className="min-w-0 flex-1 pb-1">
-          <h1 className="line-clamp-2 text-balance text-xl font-semibold leading-tight tracking-[-0.01em] text-ink">
-            {playlist.name}
-          </h1>
-          <p className="mt-1.5 text-xs text-ink-tertiary">
-            {playlist.trackCount} {playlist.trackCount === 1 ? "track" : "tracks"} · Updated {formatDate(playlist.updatedAt)}
-          </p>
+      <div className="glass-strong mb-5 overflow-hidden rounded-[28px] p-4">
+        <div className="flex items-center gap-4">
+          <MediaArtwork
+            path={playlist.artworkUri}
+            alt={playlist.name}
+            icon={faListUl}
+            className="h-28 w-28 rounded-[18px] border border-line shadow-xl"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-ink-tertiary">Playlist</p>
+            <h1 className="mt-1 line-clamp-3 text-balance text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
+              {playlist.name}
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-ink-tertiary">
+              {playlist.trackCount} {playlist.trackCount === 1 ? "track" : "tracks"} · Updated {formatDate(playlist.updatedAt)}
+            </p>
+          </div>
         </div>
       </div>
 
       {playlist.description ? (
-        <p className="mb-4 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">{playlist.description}</p>
+        <p className="mb-4 whitespace-pre-line px-1 text-sm leading-relaxed text-ink-secondary">{playlist.description}</p>
       ) : null}
 
       {songs.length > 0 ? (
@@ -400,7 +408,7 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
         <>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void handleDragEnd(event)}>
             <SortableContext items={songs.map((_, index) => `${index}`)} strategy={verticalListSortingStrategy}>
-              <ul className="space-y-1.5">
+              <ul className="glass space-y-0.5 rounded-[24px] p-1.5">
                 {songs.map((song, index) => (
                   <SortablePlaylistRow
                     key={`${song.id}-${index}`}

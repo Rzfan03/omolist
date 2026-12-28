@@ -230,8 +230,8 @@ export function EditProfileScreen() {
       {imageError ? <div className="mb-4"><ErrorState message={imageError} /></div> : null}
 
       <section className="mb-6 space-y-3">
-        <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-ink-tertiary">Images</h2>
-        <div className="overflow-hidden rounded-xl border border-line bg-surface">
+        <h2 className="text-xs font-medium text-ink-tertiary">Images</h2>
+        <div className="overflow-hidden rounded-xl border border-line bg-glass">
           <div className="relative h-36 w-full sm:h-44">
             <MediaArtwork path={bannerUri} alt="Banner preview" className="h-full w-full rounded-none border-0" />
             <div className="absolute bottom-3 right-3 flex gap-2">
@@ -295,7 +295,7 @@ export function EditProfileScreen() {
       </section>
 
       <section className="mb-6 space-y-4">
-        <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-ink-tertiary">Profile details</h2>
+        <h2 className="text-xs font-medium text-ink-tertiary">Profile details</h2>
         <TextInput
           label="Display name"
           value={displayName}
@@ -320,7 +320,7 @@ export function EditProfileScreen() {
       </section>
 
       <section className="mb-6 space-y-3 rounded-xl border border-line bg-glass p-4">
-        <h2 className="text-xs font-medium uppercase tracking-[0.12em] text-ink-tertiary">Username</h2>
+        <h2 className="text-xs font-medium text-ink-tertiary">Username</h2>
         <TextInput
           label="Username"
           value={username}
@@ -357,8 +357,8 @@ export function EditProfileScreen() {
             <div
               className={
                 crop.kind === "avatar"
-                  ? "relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-full border border-line bg-surface"
-                  : "relative aspect-[16/6] w-full overflow-hidden rounded-large border border-line bg-surface"
+                  ? "relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-full border border-line bg-ink/5"
+                  : "relative aspect-[16/6] w-full overflow-hidden rounded-large border border-line bg-ink/5"
               }
             >
               <img

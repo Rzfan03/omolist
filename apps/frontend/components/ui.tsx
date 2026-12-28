@@ -33,7 +33,11 @@ export function GlassCard({
   className?: string;
   strong?: boolean;
 }) {
-  return <div className={cn(strong ? "glass-strong" : "glass", "rounded-xl", className)}>{children}</div>;
+  return <div className={cn(strong ? "glass-strong" : "glass", "rounded-large", className)}>{children}</div>;
+}
+
+export function GlassList({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("glass divide-y divide-line overflow-hidden rounded-large", className)}>{children}</div>;
 }
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "outline";
@@ -54,7 +58,7 @@ export function GlassButton({
   loading?: boolean;
 }) {
   const base =
-    "inline-flex items-center justify-center gap-2 rounded-full font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-45";
+    "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[background-color,color,transform,opacity] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-45 disabled:active:scale-100";
   const variants: Record<ButtonVariant, string> = {
     primary: "bg-ink text-bg hover:bg-ink/90",
     secondary: "glass text-ink hover:bg-ink/10",
@@ -62,9 +66,9 @@ export function GlassButton({
     outline: "border border-line text-ink hover:bg-ink/10",
   };
   const sizes: Record<ButtonSize, string> = {
-    sm: "min-h-[44px] px-4 text-sm",
+    sm: "min-h-[44px] px-4 text-[13px]",
     md: "min-h-[48px] px-5 text-sm",
-    lg: "min-h-[52px] px-6 text-base",
+    lg: "min-h-[52px] px-6 text-[15px]",
   };
   return (
     <button
@@ -98,9 +102,10 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-40",
-        "h-11 w-11",
-        active ? "border-transparent bg-ink text-bg" : "border-line bg-glass text-ink hover:bg-ink/10",
+        "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-[background-color,color,transform] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-40 disabled:active:scale-100",
+        active
+          ? "border-transparent bg-ink text-bg"
+          : "border-line bg-glass text-ink hover:bg-ink/10",
         className,
       )}
       {...props}
@@ -111,7 +116,7 @@ export function IconButton({
 }
 
 const fieldBase =
-  "w-full rounded-medium border bg-glass px-4 text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-ink/25 disabled:opacity-50";
+  "w-full rounded-medium border bg-glass px-4 text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-ink/30 disabled:opacity-50";
 
 export interface TextInputProps {
   label: string;
@@ -164,7 +169,7 @@ export function TextInput({
   const describedBy = error || helper ? `${fieldId}-help` : undefined;
   return (
     <div className={cn("space-y-2", className)}>
-      <label htmlFor={fieldId} className="block text-xs font-medium uppercase tracking-[0.12em] text-ink-secondary">
+      <label htmlFor={fieldId} className="block text-[13px] font-medium text-ink-secondary">
         {label}
       </label>
       {multiline ? (
@@ -240,7 +245,7 @@ export function Toggle({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="flex min-h-[44px] w-full items-center justify-between gap-4 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-45"
+      className="flex min-h-[48px] w-full items-center justify-between gap-4 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-45"
     >
       <span className="min-w-0">
         <span className="block text-sm font-medium text-ink">{label}</span>
@@ -309,6 +314,28 @@ export function SliderRow({
   );
 }
 
+export function ScreenHeader({
+  title,
+  eyebrow,
+  action,
+  className,
+}: {
+  title: string;
+  eyebrow?: string;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <header className={cn("mb-5 flex items-end justify-between gap-3", className)}>
+      <div className="min-w-0">
+        {eyebrow ? <p className="mb-1 truncate text-[13px] font-medium text-ink-secondary">{eyebrow}</p> : null}
+        <h1 className="truncate text-[32px] font-bold leading-none tracking-[-0.03em] text-ink">{title}</h1>
+      </div>
+      {action ? <div className="flex shrink-0 items-center gap-2 pb-0.5">{action}</div> : null}
+    </header>
+  );
+}
+
 export function SectionHeader({
   title,
   subtitle,
@@ -323,10 +350,51 @@ export function SectionHeader({
   return (
     <div className={cn("mb-3 flex items-end justify-between gap-3", className)}>
       <div className="min-w-0">
-        <h2 className="text-[19px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+        <h2 className="text-[21px] font-bold leading-tight tracking-[-0.02em] text-ink">{title}</h2>
         {subtitle ? <p className="mt-0.5 text-xs text-ink-tertiary">{subtitle}</p> : null}
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? <div className="shrink-0 pb-0.5">{action}</div> : null}
+    </div>
+  );
+}
+
+export function SegmentedTabs<T extends string>({
+  label,
+  items,
+  value,
+  onChange,
+  className,
+}: {
+  label: string;
+  items: Array<{ id: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cn("glass omo-scroll flex gap-1 overflow-x-auto rounded-full p-1", className)}
+    >
+      {items.map((item) => {
+        const selected = value === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(item.id)}
+            className={cn(
+              "min-h-[44px] flex-1 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+              selected ? "bg-ink text-bg" : "text-ink-secondary hover:bg-ink/10 hover:text-ink",
+            )}
+          >
+            {item.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -346,11 +414,11 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("glass flex flex-col items-center rounded-xl px-6 py-9 text-center", className)}>
-      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-glass text-ink-secondary">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink/10 text-ink-secondary">
         <Icon icon={icon} className="h-5 w-5" />
       </span>
       <h3 className="mt-4 text-base font-semibold text-ink">{title}</h3>
-      <p className="mt-1.5 max-w-[32ch] text-sm leading-relaxed text-ink-secondary">{description}</p>
+      <p className="mt-1.5 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">{description}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
@@ -376,7 +444,7 @@ export function ErrorState({
 }) {
   return (
     <div className={cn("glass flex flex-col items-center rounded-xl px-6 py-8 text-center", className)} role="alert">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-glass text-ink">
+      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-ink">
         <Icon icon={faCircleExclamation} className="h-4 w-4" />
       </span>
       <p className="mt-3 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">{message}</p>
@@ -408,7 +476,7 @@ export function Artwork({
   return (
     <div
       className={cn(
-        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-medium border border-line bg-glass",
+        "relative flex shrink-0 aspect-square items-center justify-center overflow-hidden rounded-medium border border-line bg-ink/5",
         className,
       )}
     >
@@ -416,6 +484,8 @@ export function Artwork({
         <img
           src={src ?? undefined}
           alt={alt}
+          width={640}
+          height={640}
           loading="lazy"
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
@@ -487,6 +557,40 @@ export function MediaArtwork({
   return <Artwork src={url} alt={alt} className={className} icon={icon} />;
 }
 
+export function Avatar({
+  name,
+  path,
+  className,
+}: {
+  name: string;
+  path?: string | null;
+  className?: string;
+}) {
+  const url = useMediaUrl(path);
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+  return (
+    <span
+      role="img"
+      aria-label={`${name} avatar`}
+      className={cn(
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-ink/10 text-[11px] font-bold text-ink",
+        className,
+      )}
+    >
+      {url ? (
+        <img src={url} alt="" width={64} height={64} className="h-full w-full object-cover" />
+      ) : (
+        <span aria-hidden="true">{initials || "?"}</span>
+      )}
+    </span>
+  );
+}
+
 export function Sheet({
   open,
   onClose,
@@ -524,23 +628,26 @@ export function Sheet({
       <button
         type="button"
         aria-label="Close"
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-black/45 backdrop-blur-md"
         onClick={onClose}
       />
       <div
         className={cn(
-          "glass-strong relative z-10 flex w-full max-w-[520px] flex-col rounded-t-sheet border-b-0 shadow-2xl",
-          fullHeight ? "h-[88dvh]" : "max-h-[85dvh]",
+          "glass-strong relative z-10 flex w-full max-w-[440px] flex-col rounded-t-sheet border-b-0",
+          fullHeight ? "h-[92dvh]" : "max-h-[86dvh]",
         )}
       >
-        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
-          <h2 className="truncate text-lg font-semibold text-ink">{title}</h2>
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-ink/25" aria-hidden="true" />
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-2.5">
+          <h2 className="truncate text-[19px] font-bold tracking-[-0.01em] text-ink">{title}</h2>
           <IconButton icon={faXmark} label="Close" size="sm" onClick={onClose} />
         </div>
-        <div ref={scrollRef} className="omo-scroll relative flex-1 overflow-y-auto px-5 pb-5 pt-1">
+        <div ref={scrollRef} className="omo-scroll relative flex-1 overflow-y-auto px-5 pb-6 pt-1">
           {children}
         </div>
-        {footer ? <div className="border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div> : null}
+        {footer ? (
+          <div className="border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>
+        ) : null}
       </div>
     </div>
   );
@@ -609,7 +716,7 @@ export function ToastHost() {
 
 export function SongPlaceholder({ className }: { className?: string }) {
   return (
-    <span className={cn("flex items-center justify-center rounded-medium border border-line bg-glass", className)}>
+    <span className={cn("flex items-center justify-center rounded-medium border border-line bg-ink/5", className)}>
       <Icon icon={faCompactDisc} className="h-1/2 w-1/2 text-ink-tertiary" />
     </span>
   );

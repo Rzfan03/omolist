@@ -12,11 +12,11 @@ import { safeError } from "@/lib/utils";
 
 const DEPENDENCIES = [
   "Tauri 2 · MIT/Apache-2.0",
-  "Next.js 15 · MIT",
+  "Next.js 16 · MIT",
   "React 19 · MIT",
-  "Tailwind CSS 3 · MIT",
+  "Tailwind CSS 4 · MIT",
   "GSAP 3 · GSAP standard license",
-  "Font Awesome Free 6 · CC BY 4.0 / SIL OFL / MIT",
+  "Font Awesome Free 7 · CC BY 4.0 / SIL OFL / MIT",
   "Zustand 5 · MIT",
   "dnd-kit · MIT",
   "html-to-image · MIT",

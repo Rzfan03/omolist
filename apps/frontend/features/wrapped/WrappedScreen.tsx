@@ -101,7 +101,7 @@ function PageShell({
       style={{ backgroundColor: theme.bg, color: theme.text, border: `1px solid ${theme.border}` }}
     >
       <div className="mb-4 flex items-center justify-between">
-        <span className="text-[11px] font-medium uppercase tracking-[0.18em]" style={{ color: theme.secondary }}>
+        <span className="text-[11px] font-medium" style={{ color: theme.secondary }}>
           OMO Wrapped
         </span>
         <span className="text-[11px] font-medium tabular-nums" style={{ color: theme.secondary }}>
@@ -111,7 +111,7 @@ function PageShell({
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       <div className="mt-4 flex items-center gap-2 pt-3" style={{ borderTop: `1px solid ${theme.border}` }}>
         <OmoMark className="h-4 w-4" />
-        <span className="text-[10px] font-medium uppercase tracking-[0.16em]" style={{ color: theme.secondary }}>
+        <span className="text-[10px] font-medium" style={{ color: theme.secondary }}>
           OMO · Local music, monochrome
         </span>
       </div>
@@ -140,7 +140,7 @@ function WrappedPage({
     return (
       <PageShell theme={theme} index={page} pageRef={pageRef}>
         <div className="flex flex-1 flex-col justify-center">
-          <p className="text-xs uppercase tracking-[0.2em]" style={{ color: theme.secondary }}>
+          <p className="text-xs" style={{ color: theme.secondary }}>
             {rangeLabel}
           </p>
           <h2 className="mt-3 text-4xl font-semibold leading-[1.05] tracking-[-0.03em]">Your listening, in eight frames.</h2>
@@ -457,7 +457,7 @@ function WrappedPage({
             className="rounded-large p-4"
             style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
           >
-            <p className="text-[11px] uppercase tracking-[0.16em]" style={{ color: theme.secondary }}>
+            <p className="text-[11px]" style={{ color: theme.secondary }}>
               Based on your plays
             </p>
             <p className="mt-2 text-2xl font-semibold leading-tight tracking-[-0.02em]">{personality.title}</p>
@@ -717,7 +717,7 @@ export function WrappedScreen() {
       {range === "custom" ? (
         <div className="mb-4 grid grid-cols-2 gap-3">
           <label className="space-y-1.5 text-xs text-ink-secondary">
-            <span className="block font-medium uppercase tracking-[0.12em]">Start date</span>
+            <span className="block font-medium">Start date</span>
             <input
               type="date"
               value={customStart}
@@ -727,7 +727,7 @@ export function WrappedScreen() {
             />
           </label>
           <label className="space-y-1.5 text-xs text-ink-secondary">
-            <span className="block font-medium uppercase tracking-[0.12em]">End date</span>
+            <span className="block font-medium">End date</span>
             <input
               type="date"
               value={customEnd}
@@ -848,7 +848,7 @@ export function WrappedScreen() {
                   <h3 className="text-sm font-semibold text-ink">Recap history</h3>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     <div>
-                      <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-ink-tertiary">Recent weeks</p>
+                      <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent weeks</p>
                       <ul className="space-y-1.5">
                         {stats.weekRecaps.slice(0, 4).map((item) => (
                           <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
@@ -859,7 +859,7 @@ export function WrappedScreen() {
                       </ul>
                     </div>
                     <div>
-                      <p className="mb-1.5 text-[11px] uppercase tracking-[0.12em] text-ink-tertiary">Recent months</p>
+                      <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent months</p>
                       <ul className="space-y-1.5">
                         {stats.monthRecaps.slice(0, 4).map((item) => (
                           <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">

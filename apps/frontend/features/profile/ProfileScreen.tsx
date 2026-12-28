@@ -8,23 +8,26 @@ import {
   faFileAudio,
   faGear,
   faHeart,
-  faHistory,
   faListUl,
+  faMusic,
   faPen,
   faPlay,
-  faMusic,
 } from "@fortawesome/free-solid-svg-icons";
 import { useMemo, useState } from "react";
+import { PlaylistCover } from "@/components/cards";
 import { OmoMark } from "@/components/OmoMark";
 import {
   ConfirmDialog,
   EmptyState,
-  GlassCard,
+  GlassButton,
+  GlassList,
+  IconButton,
   MediaArtwork,
   SectionHeader,
 } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
+import type { Song } from "@/lib/types";
 import { formatDuration } from "@/lib/utils";
 
 function ActionRow({
@@ -32,27 +35,23 @@ function ActionRow({
   label,
   description,
   onClick,
-  tone = "default",
 }: {
   icon: Parameters<typeof Icon>[0]["icon"];
   label: string;
   description?: string;
   onClick: () => void;
-  tone?: "default" | "danger";
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-[56px] w-full items-center gap-3 rounded-medium px-3 py-2.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+      className="flex min-h-[56px] w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
     >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-glass text-ink-secondary">
         <Icon icon={icon} className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className={tone === "danger" ? "block text-sm font-medium text-ink" : "block text-sm font-medium text-ink"}>
-          {label}
-        </span>
+        <span className="block text-sm font-semibold text-ink">{label}</span>
         {description ? <span className="mt-0.5 block text-xs text-ink-tertiary">{description}</span> : null}
       </span>
       <Icon icon={faChevronRight} className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" />
@@ -67,11 +66,31 @@ export function ProfileScreen() {
   const history = useAppStore((state) => state.history);
   const localSongs = useAppStore((state) => state.localSongs);
   const navigate = useAppStore((state) => state.navigate);
+  const switchTab = useAppStore((state) => state.switchTab);
   const playContext = useAppStore((state) => state.playContext);
   const resetProfile = useAppStore((state) => state.resetProfile);
 
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+
+  const topTrack = useMemo(() => {
+    const counts = new Map<string, { song: Song; plays: number }>();
+    for (const entry of history) {
+      const existing = counts.get(entry.song.id);
+      if (existing) {
+        existing.plays += 1;
+      } else {
+        counts.set(entry.song.id, { song: entry.song, plays: 1 });
+      }
+    }
+    let best: { song: Song; plays: number } | null = null;
+    for (const candidate of counts.values()) {
+      if (!best || candidate.plays > best.plays) {
+        best = candidate;
+      }
+    }
+    return best?.song ?? null;
+  }, [history]);
 
   const topArtists = useMemo(() => {
     const counts = new Map<string, { name: string; artworkUrl: string | null; plays: number }>();
@@ -87,7 +106,10 @@ export function ProfileScreen() {
     return [...counts.values()].sort((a, b) => b.plays - a.plays).slice(0, 6);
   }, [history]);
 
-  const favoritePlaylists = useMemo(() => playlists.filter((item) => item.isFavorite).slice(0, 4), [playlists]);
+  const showcasePlaylists = useMemo(
+    () => [...playlists].sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite)).slice(0, 8),
+    [playlists],
+  );
   const recentFavorites = useMemo(() => liked.slice(0, 6), [liked]);
   const totalListening = useMemo(
     () => history.reduce((total, entry) => total + (entry.durationPlayedMs || 0), 0),
@@ -99,6 +121,7 @@ export function ProfileScreen() {
   }
 
   const displayName = profile.displayName || profile.username;
+  const showcaseEmpty = topArtists.length === 0 && showcasePlaylists.length === 0 && recentFavorites.length === 0;
 
   async function handleReset() {
     if (resetting) {
@@ -115,135 +138,165 @@ export function ProfileScreen() {
 
   return (
     <div className="px-4 pb-4">
-      <div className="relative mb-4 mt-1 overflow-hidden rounded-xl border border-line bg-surface">
-        <div className="relative h-36 w-full sm:h-44">
-          <MediaArtwork
-            path={profile.bannerUri}
-            alt="Profile banner"
-            className="h-full w-full rounded-none border-0"
+      <div className="mb-3 flex items-center justify-between px-1">
+        <span className="w-11" aria-hidden="true" />
+        <h1 className="text-sm font-semibold text-ink">Profile</h1>
+        <IconButton icon={faGear} label="Settings" onClick={() => navigate({ name: "settings" })} />
+      </div>
+
+      <div className="mb-5 overflow-hidden rounded-[28px] border border-line bg-glass">
+        <div className="relative h-36 w-full sm:h-40">
+          {profile.bannerUri ? (
+            <MediaArtwork
+              path={profile.bannerUri}
+              alt="Profile banner"
+              className="h-full w-full rounded-none border-0"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-ink/[0.04]">
+              <OmoMark className="h-24 w-24 opacity-20" />
+            </div>
+          )}
+          <div
+            className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-bg/50"
+            aria-hidden="true"
           />
-          {!profile.bannerUri ? (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <OmoMark className="h-20 w-20 opacity-25" />
-            </div>
-          ) : null}
         </div>
-        <div className="relative px-4 pb-4">
-          <div className="-mt-10 mb-3 flex items-end justify-between gap-3">
-            <div className="h-[84px] w-[84px] overflow-hidden rounded-full border-4 border-surface bg-surface">
-              <MediaArtwork
-                path={profile.avatarUri}
-                alt={`${displayName} avatar`}
-                className="h-full w-full rounded-full border-0 text-ink-tertiary"
-              />
-            </div>
+
+        <div className="relative flex flex-col items-center px-5 pb-5 text-center">
+          <div className="relative -mt-12">
+            <MediaArtwork
+              path={profile.avatarUri}
+              alt={`${displayName} avatar`}
+              className="h-24 w-24 rounded-full border-4 border-bg bg-surface text-ink-tertiary shadow-xl"
+            />
             <button
               type="button"
               onClick={() => navigate({ name: "editProfile" })}
-              className="glass mb-1 inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+              aria-label="Edit profile"
+              title="Edit profile"
+              className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-bg bg-ink text-bg shadow-lg transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
             >
               <Icon icon={faPen} className="h-3.5 w-3.5" />
-              Edit profile
             </button>
           </div>
-          <h1 className="truncate text-xl font-semibold tracking-[-0.01em] text-ink">{displayName}</h1>
+
+          <h2 className="mt-3 text-2xl font-bold tracking-[-0.03em] text-ink">{displayName}</h2>
           <p className="mt-0.5 text-sm text-ink-tertiary">@{profile.username}</p>
-          {profile.bio ? (
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">{profile.bio}</p>
-          ) : (
-            <p className="mt-2 text-sm text-ink-tertiary">No bio yet. Add one from Edit profile.</p>
-          )}
-        </div>
-      </div>
-
-      <div className="mb-5 grid grid-cols-4 gap-2">
-        {[
-          { label: "Liked", value: liked.length },
-          { label: "Playlists", value: playlists.length },
-          { label: "Local", value: localSongs.length },
-          { label: "Plays", value: history.length },
-        ].map((stat) => (
-          <GlassCard key={stat.label} className="px-2 py-3 text-center">
-            <p className="text-lg font-semibold tabular-nums text-ink">{stat.value}</p>
-            <p className="mt-0.5 text-[11px] text-ink-tertiary">{stat.label}</p>
-          </GlassCard>
-        ))}
-      </div>
-
-      <GlassCard strong className="mb-5 flex items-center gap-4 p-4">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-large border border-line bg-glass text-ink">
-          <Icon icon={faChartSimple} className="h-5 w-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink">OMO Wrapped</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-ink-tertiary">
-            {totalListening > 0
-              ? `${formatDuration(totalListening)} listened across ${history.length} plays on this device.`
-              : "Build your story from real listening history on this device."}
+          <p className="mt-2 max-w-[34ch] whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+            {profile.bio || "No bio yet. Add one from Edit profile."}
           </p>
+
+          {topTrack ? (
+            <button
+              type="button"
+              onClick={() => playContext([topTrack], 0)}
+              className="glass mt-3 flex min-h-[44px] max-w-full items-center gap-2 rounded-full px-4 text-left text-xs font-semibold text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+            >
+              <Icon icon={faPlay} className="h-3 w-3 shrink-0" />
+              <span className="truncate">Top track · {topTrack.title}</span>
+            </button>
+          ) : null}
+
+          <p className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-ink-tertiary">
+            <span>{liked.length} liked</span>
+            <span aria-hidden="true">·</span>
+            <span>{playlists.length} playlists</span>
+            <span aria-hidden="true">·</span>
+            <span>{localSongs.length} local</span>
+            <span aria-hidden="true">·</span>
+            <span>{history.length} plays</span>
+          </p>
+
+          <button
+            type="button"
+            onClick={() => navigate({ name: "wrapped" })}
+            className="glass-strong mt-4 flex w-full items-center gap-3 rounded-[20px] p-3 text-left transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-line bg-glass text-ink">
+              <Icon icon={faChartSimple} className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-ink">OMO Wrapped</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-ink-tertiary">
+                {totalListening > 0
+                  ? `${formatDuration(totalListening)} listened across ${history.length} plays on this device.`
+                  : "Build your story from real listening history on this device."}
+              </span>
+            </span>
+            <Icon icon={faChevronRight} className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate({ name: "wrapped" })}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-bg transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-        >
-          Open
-        </button>
-      </GlassCard>
+      </div>
 
       <section className="mb-6">
         <SectionHeader title="Showcase" subtitle="Pinned from your local library" />
-        {topArtists.length === 0 && favoritePlaylists.length === 0 && recentFavorites.length === 0 ? (
+        {showcaseEmpty ? (
           <EmptyState
             icon={faMusic}
             title="Your showcase is waiting"
-            description="Play tracks, like songs, and mark favorite playlists to fill this space."
+            description="Play tracks, like songs, and create playlists to fill this space."
+            action={
+              <GlassButton size="sm" variant="secondary" onClick={() => switchTab({ name: "search" })}>
+                Find music
+              </GlassButton>
+            }
           />
         ) : (
-          <div className="space-y-4">
-            {topArtists.length > 0 ? (
+          <div className="space-y-5">
+            {showcasePlaylists.length > 0 ? (
               <div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-ink-tertiary">Top artists</p>
-                <div className="omo-scroll -mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
-                  {topArtists.map((artist) => (
-                    <div key={artist.name} className="w-[84px] shrink-0 text-center">
-                      <MediaArtwork
-                        path={artist.artworkUrl}
-                        alt={artist.name}
-                        className="mx-auto aspect-square w-full rounded-full"
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink">Playlists</h3>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: "library" })}
+                    className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-2 text-xs font-medium text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                  >
+                    See all
+                    <Icon icon={faChevronRight} className="h-3 w-3" />
+                  </button>
+                </div>
+                <div className="omo-scroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+                  {showcasePlaylists.map((playlist) => (
+                    <button
+                      key={playlist.id}
+                      type="button"
+                      onClick={() => navigate({ name: "playlist", id: playlist.id })}
+                      className="group w-[148px] shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 rounded-large"
+                    >
+                      <PlaylistCover
+                        title={playlist.name}
+                        artworkUrl={playlist.artworkUri}
+                        className="w-full transition-transform duration-200 group-active:scale-[0.98]"
                       />
-                      <p className="mt-1.5 truncate text-xs font-medium text-ink">{artist.name}</p>
-                      <p className="text-[10px] text-ink-tertiary">{artist.plays} plays</p>
-                    </div>
+                      <p className="mt-2 truncate text-sm font-semibold text-ink">{playlist.name}</p>
+                      <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-ink-tertiary">
+                        {playlist.isFavorite ? <Icon icon={faHeart} className="h-2.5 w-2.5" /> : null}
+                        {playlist.trackCount} {playlist.trackCount === 1 ? "track" : "tracks"}
+                      </p>
+                    </button>
                   ))}
                 </div>
               </div>
             ) : null}
 
-            {favoritePlaylists.length > 0 ? (
+            {topArtists.length > 0 ? (
               <div>
-                <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-ink-tertiary">
-                  Favorite playlists
-                </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {favoritePlaylists.map((playlist) => (
-                    <button
-                      key={playlist.id}
-                      type="button"
-                      onClick={() => navigate({ name: "playlist", id: playlist.id })}
-                      className="flex items-center gap-3 rounded-large border border-line bg-glass p-2 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-                    >
+                <h3 className="mb-2 text-sm font-semibold text-ink">Top artists</h3>
+                <div className="omo-scroll -mx-4 flex gap-4 overflow-x-auto px-4 pb-2">
+                  {topArtists.map((artist) => (
+                    <div key={artist.name} className="w-[92px] shrink-0 text-center">
                       <MediaArtwork
-                        path={playlist.artworkUri}
-                        alt={playlist.name}
-                        icon={faListUl}
-                        className="h-11 w-11 rounded-medium"
+                        path={artist.artworkUrl}
+                        alt={artist.name}
+                        className="mx-auto aspect-square w-full rounded-full"
                       />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-ink">{playlist.name}</span>
-                        <span className="block text-[11px] text-ink-tertiary">{playlist.trackCount} tracks</span>
-                      </span>
-                    </button>
+                      <p className="mt-2 truncate text-xs font-semibold text-ink">{artist.name}</p>
+                      <p className="mt-0.5 text-[11px] text-ink-tertiary">
+                        {artist.plays} {artist.plays === 1 ? "play" : "plays"}
+                      </p>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -251,26 +304,24 @@ export function ProfileScreen() {
 
             {recentFavorites.length > 0 ? (
               <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-ink-tertiary">Liked songs</p>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink">Liked songs</h3>
                   <button
                     type="button"
-                    onClick={() => {
-                      playContext(recentFavorites, 0);
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-xs text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                    onClick={() => playContext(recentFavorites, 0)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-xs font-medium text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                   >
                     <Icon icon={faPlay} className="h-3 w-3" />
                     Play
                   </button>
                 </div>
-                <div className="omo-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                <div className="omo-scroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
                   {recentFavorites.map((song, index) => (
                     <button
                       key={song.id}
                       type="button"
                       onClick={() => playContext(recentFavorites, index)}
-                      className="w-[112px] shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 rounded-large"
+                      className="w-[124px] shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 rounded-large"
                     >
                       <MediaArtwork
                         path={song.artworkUrl}
@@ -278,8 +329,8 @@ export function ProfileScreen() {
                         icon={faHeart}
                         className="aspect-square w-full rounded-large"
                       />
-                      <span className="mt-1.5 block truncate text-xs font-medium text-ink">{song.title}</span>
-                      <span className="block truncate text-[11px] text-ink-tertiary">{song.artist}</span>
+                      <span className="mt-2 block truncate text-xs font-semibold text-ink">{song.title}</span>
+                      <span className="mt-0.5 block truncate text-[11px] text-ink-tertiary">{song.artist}</span>
                     </button>
                   ))}
                 </div>
@@ -289,14 +340,13 @@ export function ProfileScreen() {
         )}
       </section>
 
-      <section className="mb-6">
-        <SectionHeader title="Profile" />
-        <GlassCard className="divide-y divide-line px-1 py-1">
+      <section className="mb-4">
+        <GlassList>
           <ActionRow
-            icon={faGear}
-            label="Settings"
-            description="Appearance, playback, audio, data, and about"
-            onClick={() => navigate({ name: "settings" })}
+            icon={faListUl}
+            label="Playlists"
+            description="Your local playlists and covers"
+            onClick={() => navigate({ name: "library" })}
           />
           <ActionRow
             icon={faClockRotateLeft}
@@ -310,25 +360,18 @@ export function ProfileScreen() {
             description="Import and manage audio files from this device"
             onClick={() => navigate({ name: "localMusic" })}
           />
-          <ActionRow
-            icon={faHistory}
-            label="OMO Wrapped"
-            description="Weekly, monthly, yearly, and custom recaps"
-            onClick={() => navigate({ name: "wrapped" })}
-          />
-        </GlassCard>
+        </GlassList>
       </section>
 
       <section className="mb-4">
-        <GlassCard className="px-1 py-1">
+        <GlassList>
           <ActionRow
             icon={faArrowRightFromBracket}
             label="Sign out and reset"
             description="Deletes profile, playlists, likes, history, and imported music"
             onClick={() => setResetOpen(true)}
-            tone="danger"
           />
-        </GlassCard>
+        </GlassList>
       </section>
 
       <p className="px-2 text-center text-[11px] leading-relaxed text-ink-tertiary">

@@ -8,6 +8,7 @@ import {
   EmptyState,
   ErrorState,
   GlassButton,
+  GlassList,
   IconButton,
   LoadingState,
   MediaArtwork,
@@ -24,30 +25,38 @@ function DetailHeader({
   subtitle,
   artworkUrl,
   round = false,
+  kind = "Details",
 }: {
   title: string;
   subtitle?: string;
   artworkUrl?: string | null;
   round?: boolean;
+  kind?: string;
 }) {
   const back = useAppStore((state) => state.back);
   return (
     <div className="mb-5">
       <div className="mb-3 flex items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
-        <span className="text-xs text-ink-tertiary">Details</span>
+        <span className="text-sm font-semibold text-ink-secondary">{kind}</span>
       </div>
-      <div className="flex items-end gap-4">
-        <MediaArtwork
-          path={artworkUrl}
-          alt={title}
-          className={round ? "h-28 w-28 rounded-full" : "h-32 w-32 rounded-xl"}
-        />
-        <div className="min-w-0 flex-1 pb-1">
-          <h1 className="line-clamp-2 text-balance text-xl font-semibold leading-tight tracking-[-0.01em] text-ink">
-            {title}
-          </h1>
-          {subtitle ? <p className="mt-1.5 line-clamp-2 text-sm text-ink-secondary">{subtitle}</p> : null}
+      <div className="glass-strong overflow-hidden rounded-[28px] p-4">
+        <div className="flex items-center gap-4">
+          <MediaArtwork
+            path={artworkUrl}
+            alt={title}
+            className={
+              round
+                ? "h-28 w-28 rounded-full border border-line shadow-xl"
+                : "h-28 w-28 rounded-[18px] border border-line shadow-xl"
+            }
+          />
+          <div className="min-w-0 flex-1">
+            <h1 className="line-clamp-3 text-balance text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
+              {title}
+            </h1>
+            {subtitle ? <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-secondary">{subtitle}</p> : null}
+          </div>
         </div>
       </div>
     </div>
@@ -104,7 +113,7 @@ export function AlbumScreen({ id }: { id: string }) {
     .join(" · ");
   return (
     <div className="px-4 pb-4">
-      <DetailHeader title={data.album.title} subtitle={subtitle} artworkUrl={data.album.artworkUrl} />
+      <DetailHeader title={data.album.title} subtitle={subtitle} artworkUrl={data.album.artworkUrl} kind="Album" />
       {data.description ? <p className="mb-4 text-sm leading-relaxed text-ink-secondary">{data.description}</p> : null}
       {data.songs.length > 0 ? (
         <GlassButton className="mb-4 w-full" onClick={() => playContext(data.songs, 0)}>
@@ -118,11 +127,11 @@ export function AlbumScreen({ id }: { id: string }) {
           description="Tracks in this album are not available from the music provider."
         />
       ) : (
-        <div className="space-y-0.5">
+        <GlassList className="px-1 py-1">
           {data.songs.map((song, index) => (
             <SongRow key={song.id} song={song} index={index} onPlay={() => playContext(data.songs, index)} />
           ))}
-        </div>
+        </GlassList>
       )}
       {data.otherVersions.length > 0 ? (
         <section className="mt-7">
@@ -192,6 +201,7 @@ export function ArtistScreen({ id }: { id: string }) {
         subtitle={data.artist.description || "Artist"}
         artworkUrl={data.artist.artworkUrl}
         round
+        kind="Artist"
       />
       {data.description ? <p className="mb-4 text-sm leading-relaxed text-ink-secondary">{data.description}</p> : null}
       {data.topSongs.length > 0 ? (
@@ -203,7 +213,7 @@ export function ArtistScreen({ id }: { id: string }) {
               Play
             </GlassButton>
           </div>
-          <div className="space-y-0.5">
+          <GlassList className="px-1 py-1">
             {data.topSongs.slice(0, 8).map((song, index) => (
               <SongRow
                 key={song.id}
@@ -212,7 +222,7 @@ export function ArtistScreen({ id }: { id: string }) {
                 onPlay={() => playContext(data.topSongs, index)}
               />
             ))}
-          </div>
+          </GlassList>
         </section>
       ) : null}
       {data.albums.length > 0 ? (
@@ -314,7 +324,7 @@ export function RemotePlaylistScreen({ id }: { id: string }) {
     .join(" · ");
   return (
     <div className="px-4 pb-4">
-      <DetailHeader title={data.playlist.name} subtitle={subtitle} artworkUrl={data.playlist.artworkUrl} />
+      <DetailHeader title={data.playlist.name} subtitle={subtitle} artworkUrl={data.playlist.artworkUrl} kind="Playlist" />
       {data.playlist.description ? (
         <p className="mb-4 text-sm leading-relaxed text-ink-secondary">{data.playlist.description}</p>
       ) : null}
@@ -330,7 +340,7 @@ export function RemotePlaylistScreen({ id }: { id: string }) {
           description="Tracks in this playlist are not available from the music provider."
         />
       ) : (
-        <div className="space-y-0.5">
+        <GlassList className="px-1 py-1">
           {data.songs.map((song, index) => (
             <SongRow
               key={`${song.id}-${index}`}
@@ -339,7 +349,7 @@ export function RemotePlaylistScreen({ id }: { id: string }) {
               onPlay={() => playContext(data.songs, index)}
             />
           ))}
-        </div>
+        </GlassList>
       )}
     </div>
   );

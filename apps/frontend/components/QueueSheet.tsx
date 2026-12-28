@@ -20,27 +20,24 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   faGripVertical,
   faListUl,
+  faPause,
+  faPlay,
   faShuffle,
   faTrash,
   faTrashCan,
-  faVolumeHigh,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { EmptyState, GlassButton, MediaArtwork, Sheet } from "@/components/ui";
+import { EmptyState, IconButton, MediaArtwork, Sheet } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { useAppStore, type QueueItem } from "@/lib/store";
 import { cn, formatDuration } from "@/lib/utils";
 
 function SortableQueueRow({
   item,
-  index,
-  isCurrent,
   onPlay,
   onRemove,
 }: {
   item: QueueItem;
-  index: number;
-  isCurrent: boolean;
   onPlay: () => void;
   onRemove: () => void;
 }) {
@@ -127,9 +124,8 @@ function SortableQueueRow({
       style={style}
       data-uid={item.uid}
       className={cn(
-        "relative list-none overflow-hidden rounded-medium border border-line",
-        isCurrent ? "bg-ink/10" : "bg-surface",
-        isDragging && "shadow-2xl ring-1 ring-ink/20",
+        "relative list-none overflow-hidden rounded-[16px]",
+        isDragging && "glass-strong shadow-2xl",
       )}
     >
       <div className="pointer-events-none absolute inset-y-0 right-0 flex w-24 items-center justify-center text-ink-secondary">
@@ -137,21 +133,12 @@ function SortableQueueRow({
       </div>
       <div
         className={cn(
-          "relative flex items-center gap-1 pr-1",
-          isCurrent ? "bg-ink/10" : "bg-surface",
+          "relative flex items-center gap-0.5 pr-1 transition-colors",
           swipeX === 0 && "transition-transform duration-200",
+          isDragging ? "bg-transparent" : "hover:bg-ink/5",
         )}
         style={{ transform: `translate3d(${swipeX}px, 0, 0)` }}
       >
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label={`Drag to reorder ${item.song.title}`}
-          className="flex h-12 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-medium text-ink-tertiary hover:text-ink active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-        >
-          <Icon icon={faGripVertical} className="h-4 w-4" />
-        </button>
         <button
           type="button"
           onPointerDown={handlePointerDown}
@@ -164,29 +151,36 @@ function SortableQueueRow({
             }
             onPlay();
           }}
-          className="flex min-h-[56px] min-w-0 flex-1 touch-pan-y items-center gap-3 rounded-medium py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-          aria-label={`${isCurrent ? "Current track" : "Play"} ${item.song.title} by ${item.song.artist}`}
+          className="flex min-h-[58px] min-w-0 flex-1 touch-pan-y items-center gap-3 rounded-[16px] px-1.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          aria-label={`Play ${item.song.title} by ${item.song.artist}`}
         >
-          <span className="w-5 shrink-0 text-center text-[11px] tabular-nums text-ink-tertiary">
-            {isCurrent ? <Icon icon={faVolumeHigh} className="inline h-3 w-3 text-ink" /> : index + 1}
-          </span>
-          <MediaArtwork path={item.song.artworkUrl} alt={item.song.title} className="h-10 w-10" />
+          <MediaArtwork path={item.song.artworkUrl} alt={item.song.title} className="h-11 w-11 rounded-[10px]" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-ink">{item.song.title}</span>
-            <span className="block truncate text-xs text-ink-tertiary">{item.song.artist}</span>
-          </span>
-          <span className="shrink-0 pr-1 text-[11px] tabular-nums text-ink-tertiary">
-            {formatDuration(item.song.durationMs)}
+            <span className="block truncate text-sm font-semibold text-ink">{item.song.title}</span>
+            <span className="mt-0.5 block truncate text-xs text-ink-secondary">
+              {item.song.artist}
+              <span className="text-ink-tertiary"> · {formatDuration(item.song.durationMs)}</span>
+            </span>
           </span>
         </button>
         <button
           type="button"
           aria-label={`Remove ${item.song.title} from queue`}
-          title="Remove"
+          title="Remove from queue"
           onClick={onRemove}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
         >
           <Icon icon={faTrash} className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label={`Drag to reorder ${item.song.title}`}
+          title="Drag to reorder"
+          className="flex h-11 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+        >
+          <Icon icon={faGripVertical} className="h-4 w-4" />
         </button>
       </div>
     </li>
@@ -198,6 +192,8 @@ export function QueueSheet() {
   const setQueueOpen = useAppStore((state) => state.setQueueOpen);
   const queue = useAppStore((state) => state.queue);
   const currentIndex = useAppStore((state) => state.currentIndex);
+  const playing = useAppStore((state) => state.playing);
+  const togglePlay = useAppStore((state) => state.togglePlay);
   const moveInQueue = useAppStore((state) => state.moveInQueue);
   const removeFromQueue = useAppStore((state) => state.removeFromQueue);
   const playQueueIndex = useAppStore((state) => state.playQueueIndex);
@@ -206,7 +202,11 @@ export function QueueSheet() {
   const reducedMotion = useAppStore((state) => state.settings.reducedMotion);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
-  const currentUid = queue[currentIndex]?.uid;
+  const currentItem =
+    currentIndex >= 0 && currentIndex < queue.length ? queue[currentIndex] : null;
+  const currentUid = currentItem?.uid;
+  const upcomingStart = currentItem ? currentIndex + 1 : 0;
+  const upcoming = queue.slice(upcomingStart);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -245,48 +245,112 @@ export function QueueSheet() {
 
   return (
     <Sheet open={open} onClose={() => setQueueOpen(false)} title="Queue" fullHeight scrollRef={scrollRef}>
-      <div className="mb-3 flex items-center gap-2">
-        <span className="mr-auto text-xs text-ink-tertiary">
-          {queue.length} {queue.length === 1 ? "track" : "tracks"}
-        </span>
-        <GlassButton variant="secondary" size="sm" onClick={shuffleQueue} disabled={queue.length < 2}>
-          <Icon icon={faShuffle} className="h-3.5 w-3.5" />
-          Shuffle
-        </GlassButton>
-        <GlassButton variant="secondary" size="sm" onClick={clearQueue} disabled={queue.length === 0}>
-          <Icon icon={faTrash} className="h-3.5 w-3.5" />
-          Clear
-        </GlassButton>
-      </div>
-      {queue.length === 0 ? (
-        <EmptyState
-          icon={faListUl}
-          title="Your queue is empty"
-          description="Play an album, playlist, or song to start building the queue."
-        />
-      ) : (
-        <>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={queue.map((item) => item.uid)} strategy={verticalListSortingStrategy}>
-              <div ref={listRef} className="relative space-y-1.5">
-                {queue.map((item, index) => (
-                  <SortableQueueRow
-                    key={item.uid}
-                    item={item}
-                    index={index}
-                    isCurrent={index === currentIndex}
-                    onPlay={() => playQueueIndex(index)}
-                    onRemove={() => removeFromQueue(item.uid)}
+      <div ref={listRef} className="relative">
+        <div className="mb-5 flex items-center gap-3">
+          {currentItem ? (
+            <MediaArtwork
+              path={currentItem.song.artworkUrl}
+              alt={currentItem.song.title}
+              className="h-12 w-12 rounded-[12px]"
+            />
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-ink-tertiary">
+              {currentItem?.song.album ? "Album" : "Queue"}
+            </p>
+            <p className="truncate text-base font-semibold text-ink">
+              {currentItem?.song.album || currentItem?.song.title || `${queue.length} tracks`}
+            </p>
+          </div>
+          <IconButton
+            icon={faShuffle}
+            label="Shuffle queue"
+            size="sm"
+            onClick={shuffleQueue}
+            disabled={queue.length < 2}
+          />
+          <IconButton
+            icon={faTrash}
+            label="Clear queue"
+            size="sm"
+            onClick={clearQueue}
+            disabled={queue.length === 0}
+          />
+        </div>
+
+        {queue.length === 0 ? (
+          <EmptyState
+            icon={faListUl}
+            title="Your queue is empty"
+            description="Play an album, playlist, or song to start building the queue."
+          />
+        ) : (
+          <>
+            {currentItem ? (
+              <section className="mb-5">
+                <h3 className="mb-1.5 px-1 text-[13px] font-semibold text-ink-secondary">Playing Now</h3>
+                <div
+                  data-uid={currentItem.uid}
+                  className="glass flex items-center gap-3 rounded-[18px] p-2.5"
+                >
+                  <MediaArtwork
+                    path={currentItem.song.artworkUrl}
+                    alt={currentItem.song.title}
+                    className="h-12 w-12 rounded-[12px]"
                   />
-                ))}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">{currentItem.song.title}</p>
+                    <p className="mt-0.5 truncate text-xs text-ink-secondary">{currentItem.song.artist}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={togglePlay}
+                    aria-label={playing ? "Pause current track" : "Play current track"}
+                    title={playing ? "Pause" : "Play"}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-glass text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                  >
+                    <Icon icon={playing ? faPause : faPlay} className="h-4 w-4" />
+                  </button>
+                </div>
+              </section>
+            ) : null}
+
+            <section>
+              <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+                <h3 className="text-[13px] font-semibold text-ink-secondary">Playing Next</h3>
+                <span className="text-[11px] tabular-nums text-ink-tertiary">
+                  {upcoming.length} {upcoming.length === 1 ? "track" : "tracks"}
+                </span>
               </div>
-            </SortableContext>
-          </DndContext>
-          <p className="mt-4 pb-2 text-center text-[11px] leading-relaxed text-ink-tertiary">
-            Drag the handle to reorder. Swipe a track left or tap the trash icon to remove it.
-          </p>
-        </>
-      )}
+              {upcoming.length === 0 ? (
+                <p className="glass rounded-[18px] px-4 py-3.5 text-sm leading-relaxed text-ink-secondary">
+                  Nothing up next. Add songs to the queue from any track menu.
+                </p>
+              ) : (
+                <>
+                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                    <SortableContext items={upcoming.map((item) => item.uid)} strategy={verticalListSortingStrategy}>
+                      <div className="relative space-y-0.5">
+                        {upcoming.map((item, index) => (
+                          <SortableQueueRow
+                            key={item.uid}
+                            item={item}
+                            onPlay={() => playQueueIndex(upcomingStart + index)}
+                            onRemove={() => removeFromQueue(item.uid)}
+                          />
+                        ))}
+                      </div>
+                    </SortableContext>
+                  </DndContext>
+                  <p className="mt-4 text-center text-[11px] leading-relaxed text-ink-tertiary">
+                    Drag the handle to reorder. Swipe a track left or tap the trash icon to remove it.
+                  </p>
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </div>
     </Sheet>
   );
 }

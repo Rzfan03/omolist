@@ -140,7 +140,7 @@ export function LocalMusicScreen() {
             {localSongs.map((song, index) => (
               <li
                 key={song.id}
-                className="flex items-center gap-1 rounded-medium border border-line bg-surface pr-1"
+                className="flex items-center gap-1 rounded-[16px] border border-transparent pr-1 transition-colors hover:bg-ink/5"
               >
                 <button
                   type="button"

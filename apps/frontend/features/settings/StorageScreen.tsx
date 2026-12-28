@@ -95,7 +95,7 @@ export function StorageScreen() {
       ) : summary ? (
         <>
           <GlassCard strong className="mb-4 p-4">
-            <p className="text-xs uppercase tracking-[0.14em] text-ink-tertiary">Total OMO storage</p>
+            <p className="text-xs text-ink-tertiary">Total OMO storage</p>
             <p className="mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-ink">
               {formatBytes(summary.totalBytes)}
             </p>

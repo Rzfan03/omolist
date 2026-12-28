@@ -89,7 +89,7 @@ function Visualizer({ available }: { available: boolean }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-large border border-line bg-surface">
+    <div className="overflow-hidden rounded-large border border-line bg-glass">
       <canvas ref={canvasRef} width={640} height={140} className="h-24 w-full" aria-label="Audio visualizer" />
     </div>
   );
@@ -171,7 +171,7 @@ export function AudioEffectsScreen() {
       </GlassCard>
 
       <section className="mb-5">
-        <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.14em] text-ink-tertiary">Presets</h2>
+        <h2 className="mb-2 px-1 text-xs font-medium text-ink-tertiary">Presets</h2>
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((preset) => (
             <button
@@ -242,7 +242,7 @@ export function AudioEffectsScreen() {
       </GlassCard>
 
       <section>
-        <h2 className="mb-2 px-1 text-xs font-medium uppercase tracking-[0.14em] text-ink-tertiary">Visualizer</h2>
+        <h2 className="mb-2 px-1 text-xs font-medium text-ink-tertiary">Visualizer</h2>
         <Visualizer available={supported} />
         <p className="mt-3 text-[11px] leading-relaxed text-ink-tertiary">
           Bars respond to a live frequency analyser while a local track is playing. Remote streams show an inactive state.
