@@ -6,14 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 const TOP_LIMIT: usize = 10;
 const MIN_PERSONALITY_PLAYS: i64 = 5;
 
-type AlbumAggregate = (
-    String,
-    HashMap<String, i64>,
-    Option<String>,
-    i64,
-    i64,
-    i64,
-);
+type AlbumAggregate = (String, HashMap<String, i64>, Option<String>, i64, i64, i64);
 
 fn start_of_day(date: NaiveDate) -> i64 {
     let naive = date.and_hms_opt(0, 0, 0).unwrap_or_default();
