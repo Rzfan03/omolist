@@ -14,14 +14,110 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
 jobs:
-  verify:
-    name: Unit tests, lint, and debug build
+  frontend:
+    name: Frontend typecheck, lint, tests, and static build
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck frontend
+        run: npm run typecheck
+
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Build Next.js static export
+        run: npm run build -w @omo/frontend
+
+      - name: Upload Next.js export
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-export-${{ github.run_number }}
+          path: apps/frontend/out
+          if-no-files-found: error
+          retention-days: 7
+
+  rust:
+    name: Rust format, clippy, and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Create placeholder frontend export for compile-time asset embedding
+        run: |
+          mkdir -p apps/frontend/out
+          printf '<!doctype html><html><body></body></html>\n' > apps/frontend/out/index.html
+
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - name: Run Rust clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  android:
+    name: Tauri Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -29,97 +125,67 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android platform and build tools
+      - name: Set up Rust toolchain with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Android SDK components
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)
-          fi
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
           echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-
-      - name: Cache Robolectric runtime
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/omo-robolectric
-          key: robolectric-android-all-instrumented-14-10818077-15-12650502-i7
-
-      - name: Prepare Robolectric runtime
-        run: |
-          DEPS_DIR="$HOME/.cache/omo-robolectric"
-          mkdir -p "$DEPS_DIR"
-          ARTIFACTS=(
-            "14-robolectric-10818077-i7"
-            "15-robolectric-12650502-i7"
-          )
-          for artifact in "${ARTIFACTS[@]}"; do
-            JAR="$DEPS_DIR/android-all-instrumented-$artifact.jar"
-            if [ ! -s "$JAR" ]; then
-              URLS=(
-                "https://repo.maven.apache.org/maven2/org/robolectric/android-all-instrumented/$artifact/android-all-instrumented-$artifact.jar"
-                "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$artifact/android-all-instrumented-$artifact.jar"
-              )
-              for url in "${URLS[@]}"; do
-                if curl -fL --retry 8 --retry-all-errors --retry-delay 5 --connect-timeout 30 -o "$JAR.part" "$url"; then
-                  mv "$JAR.part" "$JAR"
-                  break
-                fi
-                rm -f "$JAR.part"
-              done
-            fi
-            test -s "$JAR"
-            ls -lh "$JAR"
+          for package in \
+            "platform-tools" \
+            "platforms;android-35" \
+            "platforms;android-36" \
+            "build-tools;35.0.0" \
+            "build-tools;36.0.0" \
+            "ndk;27.0.12077973"; do
+            "$SDKMANAGER" "$package" || true
           done
-          echo "ROBOLECTRIC_DEPENDENCY_DIR=$DEPS_DIR" >> "$GITHUB_ENV"
+          NDK_DIR="$ANDROID_HOME/ndk/27.0.12077973"
+          if [ ! -d "$NDK_DIR" ]; then
+            NDK_DIR="$ANDROID_HOME/ndk/$(ls -1 "$ANDROID_HOME/ndk" | sort -V | tail -n 1)"
+          fi
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Run unit tests, lint, and assemble debug APK
-        id: gradle_build
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace --continue
+      - name: Install npm dependencies
+        run: npm ci
 
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-reports-${{ github.run_number }}
-          path: |
-            **/build/reports/tests/**
-            **/build/test-results/**
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: Initialize Tauri Android project
+        run: npm run tauri -- android init --ci
 
-      - name: Upload lint reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: lint-reports-${{ github.run_number }}
-          path: |
-            **/build/reports/lint-results*.html
-            **/build/reports/lint-results*.xml
-            **/build/reports/lint-results*.txt
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: Build debug APK
+        run: npm run tauri -- android build --apk --debug
+
+      - name: Collect APK and checksum
+        id: package
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | sort | grep universal | head -n 1 || true)
+          if [ -z "$APK" ]; then
+            APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | sort | head -n 1 || true)
+          fi
+          if [ -z "$APK" ]; then
+            echo "No debug APK was produced."
+            find src-tauri/gen/android/app/build/outputs -maxdepth 4 -type f || true
+            exit 1
+          fi
+          cp "$APK" omo-debug.apk
+          sha256sum omo-debug.apk | tee omo-debug.apk.sha256
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload debug APK
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: omo-debug-apk-${{ github.run_number }}
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: ignore
+          path: |
+            omo-debug.apk
+            omo-debug.apk.sha256
           retention-days: 14
-
-      - name: Fail job when the Gradle build failed
-        if: steps.gradle_build.outcome != 'success'
-        run: |
-          echo "Gradle verification failed. See step logs and uploaded reports."
-          exit 1

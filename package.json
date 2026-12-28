@@ -1,0 +1,19 @@
+{
+  "name": "omo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @omo/frontend",
+    "build": "npm run build -w @omo/frontend",
+    "lint": "npm run lint -w @omo/frontend",
+    "typecheck": "npm run typecheck -w @omo/frontend",
+    "test": "npm run test -w @omo/frontend",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
