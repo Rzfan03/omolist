@@ -29,6 +29,6 @@ describe("parseLyrics", () => {
     const parsed = parseLyrics("[00:01.00]One\n[00:03.00]Two\n[00:10.00]Three");
     expect(findActiveLine(parsed.lines, 500)).toBe(-1);
     expect(findActiveLine(parsed.lines, 3000)).toBe(1);
-    expect(findActiveLine(parsed.lines, 9999)).toBe(2);
+    expect(findActiveLine(parsed.lines, 10000)).toBe(2);
   });
 });

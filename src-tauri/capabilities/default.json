@@ -1,6 +1,10 @@
 {
   "identifier": "default",
   "description": "Default OMO window capabilities",
-  "windows": ["main"],
-  "permissions": ["core:default", "core:asset:default"]
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
 }

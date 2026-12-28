@@ -517,18 +517,9 @@ export function WrappedScreen() {
 
   const exportRefs = useRef<Array<HTMLDivElement | null>>([]);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const exportResetRef = useRef<number | null>(null);
 
   const theme: WrappedTheme = settings.wrappedTheme;
   const palette = useMemo(() => pageTheme(theme), [theme]);
-
-  useEffect(() => {
-    return () => {
-      if (exportResetRef.current !== null) {
-        window.clearTimeout(exportResetRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
