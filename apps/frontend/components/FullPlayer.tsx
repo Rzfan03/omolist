@@ -375,7 +375,7 @@ export function FullPlayer() {
                 <h3 className="mb-2 text-sm font-medium text-ink">Sleep timer</h3>
                 {sleepTimerEndsAt !== null ? (
                   <p className="mb-3 text-xs leading-relaxed text-ink-tertiary">
-                    Playback pauses when the timer ends. Active timer: {Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000))} min.
+                    Sleep timer active. Playback stops automatically when the timer ends.
                   </p>
                 ) : null}
                 <div className="grid grid-cols-3 gap-2">

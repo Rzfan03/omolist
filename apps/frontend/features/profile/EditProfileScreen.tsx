@@ -361,7 +361,6 @@ export function EditProfileScreen() {
                   : "relative aspect-[16/6] w-full overflow-hidden rounded-large border border-line bg-surface"
               }
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={crop.dataUrl}
                 alt="Selected image preview"
