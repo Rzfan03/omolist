@@ -10,8 +10,8 @@ Instructions for anyone (human or AI) working on OMO. Read this before changing 
 
 ## 2. Visual language
 
-- Monochrome glassmorphism. No chromatic accent colors, gradients as decoration, neon glows, or colorful illustrations.
-- Color tokens live in `core/designsystem/.../theme/OmoColors.kt`. Never hardcode colors in screens. Use `OmoTheme.colors`.
+- Full glassmorphism with a dynamic ambient background. Buttons and panels use translucent blurred glass with soft shadows instead of visible outlines or solid monochrome active pills. Ambient colors are extracted from the current cover artwork; no static decorative gradients, neon glows, or colorful illustrations. Reduced transparency, reduced motion, and blur settings remain required escape hatches.
+- Current Tauri/Next design tokens live in `apps/frontend/app/globals.css`; see `docs/DESIGN.md` for the active design system and recorded overrides.
   - Dark: background `#090909`, surface `#141414`, glass white 8 percent, border white 14 percent, text white, secondary `#A3A3A3`, muted `#737373`, accent `#D4D4D4`, divider white 10 percent.
   - Light: background `#F5F5F5`, surface white, glass white 60 percent, border black 8 percent, text `#111111`, secondary `#525252`, muted `#737373`, accent `#404040`, divider black 10 percent.
 - Radii come from `OmoShapes` (small 12dp, medium 18dp, large 24dp, extra large 32dp, sheet, pill). Typography comes from `OmoType` through `OmoTheme.typography`.

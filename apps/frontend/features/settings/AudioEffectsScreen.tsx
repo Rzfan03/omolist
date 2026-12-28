@@ -2,7 +2,7 @@
 
 import { faArrowLeft, faCircleInfo, faSliders, faVolumeHigh } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef } from "react";
-import { GlassCard, IconButton, SliderRow, Toggle } from "@/components/ui";
+import { GlassCard, IconButton, Page, SliderRow, Toggle } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { playerEngine } from "@/lib/player";
 import { useAppStore } from "@/lib/store";
@@ -81,15 +81,11 @@ function Visualizer({ available }: { available: boolean }) {
   }, [available, reducedMotion]);
 
   if (reducedMotion) {
-    return (
-      <p className="text-xs leading-relaxed text-ink-tertiary">
-        Visualizer animation is paused because reduced motion is enabled.
-      </p>
-    );
+    return <p className="text-xs text-ink-tertiary">Visualizer paused: reduced motion is on.</p>;
   }
 
   return (
-    <div className="overflow-hidden rounded-large border border-line bg-glass">
+    <div className="overflow-hidden rounded-large glass">
       <canvas ref={canvasRef} width={640} height={140} className="h-24 w-full" aria-label="Audio visualizer" />
     </div>
   );
@@ -131,39 +127,32 @@ export function AudioEffectsScreen() {
   }
 
   return (
-    <div className="px-4 pb-8">
-      <div className="mb-4 flex items-center gap-2">
+    <Page width="narrow">
+      <div className="mb-5 flex items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <div>
-          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Audio effects</h1>
-          <p className="text-xs text-ink-tertiary">Equalizer, bass boost, and visualizer</p>
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink sm:text-2xl">Audio effects</h1>
         </div>
       </div>
 
       <GlassCard strong className="mb-5 flex gap-3 p-4">
         <Icon icon={faCircleInfo} className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary" />
-        <div className="space-y-1.5 text-xs leading-relaxed text-ink-secondary">
-          <p className="font-medium text-ink">Capability limits on this build</p>
-          <p>
-            Audio effects run through the WebView Web Audio engine and apply only to local files imported into OMO.
-            Remote streams bypass effects so cross-origin audio is never silenced.
-          </p>
-          {sourceKind === "remote" ? (
-            <p>Current track is a remote stream, so effects will not change its sound.</p>
-          ) : null}
+        <div className="space-y-1 text-xs leading-relaxed text-ink-secondary">
+          <p className="font-medium text-ink">Local files only</p>
+          {sourceKind === "remote" ? <p>Remote stream active. Effects do not apply.</p> : null}
+          {!supported ? <p>Equalizer processing is unavailable on this device.</p> : null}
           {capabilities?.notes.map((note) => (
             <p key={note} className="text-ink-tertiary">
               {note}
             </p>
           ))}
-          {!supported ? <p>This device build reports equalizer processing as unavailable.</p> : null}
         </div>
       </GlassCard>
 
       <GlassCard className="mb-5 px-4 py-2">
         <Toggle
           label="Enable equalizer"
-          description={supported ? "Applies to local playback immediately." : "Unavailable on this build."}
+          description={supported ? "Local playback only." : "Unavailable on this device."}
           checked={settings.equalizerEnabled && supported}
           disabled={!supported}
           onChange={(equalizerEnabled) => updateSettings({ equalizerEnabled })}
@@ -181,10 +170,8 @@ export function AudioEffectsScreen() {
               onClick={() => applyPreset(preset.id)}
               aria-pressed={settings.equalizerPreset === preset.id}
               className={cn(
-                "min-h-[44px] rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-45",
-                settings.equalizerPreset === preset.id
-                  ? "border-transparent bg-ink text-bg"
-                  : "border-line bg-glass text-ink hover:bg-ink/10",
+                "min-h-[44px] rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40 disabled:opacity-45",
+                settings.equalizerPreset === preset.id ? "glass-active text-ink" : "glass-button text-ink",
               )}
             >
               {preset.label}
@@ -192,10 +179,8 @@ export function AudioEffectsScreen() {
           ))}
           <span
             className={cn(
-              "inline-flex min-h-[44px] items-center rounded-full border px-4 text-sm",
-              settings.equalizerPreset === "custom"
-                ? "border-transparent bg-ink text-bg"
-                : "border-line bg-glass text-ink-tertiary",
+              "inline-flex min-h-[44px] items-center rounded-full px-4 text-sm",
+              settings.equalizerPreset === "custom" ? "glass-active text-ink" : "glass-button text-ink-tertiary",
             )}
           >
             Custom
@@ -237,17 +222,13 @@ export function AudioEffectsScreen() {
           displayValue={`+${settings.bassBoost} dB`}
           disabled={!supported}
           onChange={(bassBoost) => updateSettings({ bassBoost, equalizerPreset: "custom", equalizerEnabled: true })}
-          helper="Adds low-shelf gain below 100 Hz. High boost can clip loud tracks."
         />
       </GlassCard>
 
       <section>
         <h2 className="mb-2 px-1 text-xs font-medium text-ink-tertiary">Visualizer</h2>
         <Visualizer available={supported} />
-        <p className="mt-3 text-[11px] leading-relaxed text-ink-tertiary">
-          Bars respond to a live frequency analyser while a local track is playing. Remote streams show an inactive state.
-        </p>
       </section>
-    </div>
+    </Page>
   );
 }

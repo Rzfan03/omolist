@@ -1,6 +1,6 @@
 # OMO Release
 
-- Tauri 2 + Rust + Next.js rewrite with a monochrome glass interface.
+- Tauri 2 + Rust + Next.js rewrite with a full glass interface and cover-driven ambient background.
 - Local SQLite library for profile, playlists, likes, history, queue, lyrics cache, and settings.
 - YouTube Music catalog search and stream resolution through public unauthenticated InnerTube endpoints.
 - Synchronized and word-level lyrics with LRCLIB, customizable player and queue, OMO Wrapped, local music import, backup and restore, and audio effect controls where supported.

@@ -3,6 +3,7 @@
 import { faCompactDisc, faListUl, faMusic, faUser } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { Avatar, MediaArtwork } from "@/components/ui";
+import { useMotionReveal } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export function CatalogCard({
@@ -26,12 +27,14 @@ export function CatalogCard({
 }) {
   const icon: IconDefinition =
     kind === "artist" ? faUser : kind === "album" ? faCompactDisc : kind === "playlist" ? faListUl : faMusic;
+  const ref = useMotionReveal<HTMLButtonElement>({ y: 18, scale: 0.97 });
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex w-[144px] shrink-0 flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 rounded-large",
+        "group flex shrink-0 flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 rounded-large",
         className,
       )}
     >
@@ -48,7 +51,7 @@ export function CatalogCard({
         {badge ? (
           <Avatar
             name={badge}
-            className="absolute -bottom-3 left-1/2 h-7 w-7 -translate-x-1/2 border-2 border-bg bg-elevated text-[10px] shadow-lg"
+            className="absolute -bottom-3 left-1/2 h-7 w-7 -translate-x-1/2 glass-strong text-[10px]"
           />
         ) : null}
       </div>
@@ -67,8 +70,9 @@ export function PlaylistCover({
   artworkUrl?: string | null;
   className?: string;
 }) {
+  const ref = useMotionReveal<HTMLDivElement>({ y: 16, scale: 0.98 });
   return (
-    <div className={cn("relative aspect-square overflow-hidden rounded-large border border-line bg-ink/5", className)}>
+    <div ref={ref} className={cn("relative aspect-square overflow-hidden rounded-large bg-ink/5 shadow-sm", className)}>
       <MediaArtwork path={artworkUrl} alt={title} icon={faListUl} className="h-full w-full rounded-none border-0" />
     </div>
   );

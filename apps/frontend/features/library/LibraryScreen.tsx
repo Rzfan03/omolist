@@ -15,7 +15,6 @@ import { useMemo, useState } from "react";
 import { PlaylistCover } from "@/components/cards";
 import { SongRow } from "@/components/SongRow";
 import {
-  Avatar,
   ConfirmDialog,
   EmptyState,
   GlassButton,
@@ -23,6 +22,7 @@ import {
   GlassList,
   IconButton,
   MediaArtwork,
+  Page,
   ScreenHeader,
   SectionHeader,
   Sheet,
@@ -37,7 +37,6 @@ import { cn, formatDateTime, formatDuration, safeError } from "@/lib/utils";
 type LibraryTab = "liked" | "playlists" | "local" | "history";
 
 export function LibraryScreen() {
-  const profile = useAppStore((state) => state.profile);
   const liked = useAppStore((state) => state.liked);
   const playlists = useAppStore((state) => state.playlists);
   const localSongs = useAppStore((state) => state.localSongs);
@@ -137,30 +136,16 @@ export function LibraryScreen() {
   }
 
   return (
-    <div className="px-4 pb-4">
+    <Page>
       <ScreenHeader
         title="Library"
         action={
-          <>
-            <IconButton icon={faPlus} label="New playlist" onClick={() => setCreateOpen(true)} />
-            <button
-              type="button"
-              onClick={() => switchTab({ name: "profile" })}
-              aria-label="Open profile"
-              title="Profile"
-              className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
-            >
-              <Avatar
-                name={profile?.displayName || profile?.username || "Profile"}
-                path={profile?.avatarUri}
-                className="h-11 w-11 text-sm"
-              />
-            </button>
-          </>
+          <IconButton icon={faPlus} label="New playlist" onClick={() => setCreateOpen(true)} />
         }
       />
 
-      <GlassList className="mb-5">
+      <div className="lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <GlassList className="mb-6 lg:sticky lg:top-2 lg:mb-0">
         {sectionRows.map((row) => {
           const selected = tab === row.id;
           return (
@@ -186,6 +171,7 @@ export function LibraryScreen() {
         })}
       </GlassList>
 
+      <div className="min-w-0">
       <section className="mb-6">
         <SectionHeader
           title="Recently Played"
@@ -203,19 +189,19 @@ export function LibraryScreen() {
           }
         />
         {recentSongs.length > 0 ? (
-          <div className="omo-scroll -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+          <div className="omo-scroll omo-rail flex gap-3 overflow-x-auto pb-2">
             {recentSongs.map((song, index) => (
               <button
                 key={song.id}
                 type="button"
                 onClick={() => playContext(recentSongs, index)}
-                className="group relative h-40 w-40 shrink-0 overflow-hidden rounded-[20px] border border-line text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                className="group relative h-36 w-36 shrink-0 overflow-hidden rounded-[20px] text-left shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 sm:h-40 sm:w-40"
                 aria-label={`Play ${song.title} by ${song.artist}`}
               >
                 <MediaArtwork
                   path={song.artworkUrl}
                   alt={song.title}
-                  className="h-full w-full rounded-none border-0"
+                  className="h-full w-full rounded-none"
                 />
                 <span
                   className="pointer-events-none absolute inset-x-0 bottom-0 block h-24 bg-gradient-to-t from-black/85 via-black/35 to-transparent"
@@ -229,9 +215,7 @@ export function LibraryScreen() {
             ))}
           </div>
         ) : (
-          <p className="glass rounded-[18px] px-4 py-3.5 text-sm leading-relaxed text-ink-secondary">
-            Tracks you play will appear here as large tiles for quick access.
-          </p>
+          <p className="glass rounded-[18px] px-4 py-3.5 text-sm text-ink-secondary">No recent plays</p>
         )}
       </section>
 
@@ -240,7 +224,6 @@ export function LibraryScreen() {
           <EmptyState
             icon={faHeart}
             title="No liked songs yet"
-            description="Tap the heart on any song to keep it here for quick listening."
             action={
               <GlassButton size="sm" variant="secondary" onClick={() => switchTab({ name: "search" })}>
                 Find music
@@ -249,7 +232,7 @@ export function LibraryScreen() {
           />
         ) : (
           <div className="space-y-3">
-            <GlassCard className="flex items-center justify-between gap-3 px-4 py-3.5">
+            <GlassCard className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink">
                   {liked.length} {liked.length === 1 ? "liked song" : "liked songs"}
@@ -285,7 +268,7 @@ export function LibraryScreen() {
 
       {tab === "playlists" ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <GlassButton
               variant={favoritesOnly ? "primary" : "secondary"}
               size="sm"
@@ -303,11 +286,6 @@ export function LibraryScreen() {
             <EmptyState
               icon={faListUl}
               title={favoritesOnly ? "No favorite playlists" : "No playlists yet"}
-              description={
-                favoritesOnly
-                  ? "Mark a playlist as a favorite from its detail page to filter it here."
-                  : "Create a playlist and add songs from search, your library, or the player."
-              }
               action={
                 favoritesOnly ? null : (
                   <GlassButton size="sm" onClick={() => setCreateOpen(true)}>
@@ -317,7 +295,7 @@ export function LibraryScreen() {
               }
             />
           ) : (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-5">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4">
               {visiblePlaylists.map((playlist) => (
                 <button
                   key={playlist.id}
@@ -353,7 +331,6 @@ export function LibraryScreen() {
           <EmptyState
             icon={faFileAudio}
             title="No local music imported"
-            description="Import audio files from this device to play them offline with equalizer support."
             action={
               <GlassButton size="sm" onClick={() => navigate({ name: "localMusic" })}>
                 Import music
@@ -362,12 +339,11 @@ export function LibraryScreen() {
           />
         ) : (
           <div className="space-y-3">
-            <GlassCard className="flex items-center justify-between gap-3 px-4 py-3.5">
-              <div>
+            <GlassCard className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+              <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink">
                   {localSongs.length} local {localSongs.length === 1 ? "track" : "tracks"}
                 </p>
-                <p className="mt-0.5 text-xs text-ink-tertiary">Stored inside OMO app storage</p>
               </div>
               <div className="flex shrink-0 gap-2">
                 <GlassButton size="sm" onClick={() => playContext(localSongs, 0)}>
@@ -389,7 +365,7 @@ export function LibraryScreen() {
 
       {tab === "history" ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-[13px] text-ink-secondary">
               {history.length > 0
                 ? `${history.length} recent ${history.length === 1 ? "play" : "plays"}`
@@ -403,11 +379,7 @@ export function LibraryScreen() {
             ) : null}
           </div>
           {history.length === 0 ? (
-            <EmptyState
-              icon={faClockRotateLeft}
-              title="Nothing played yet"
-              description="Tracks you listen to are recorded here and feed OMO Wrapped. You can turn history off in settings."
-            />
+            <EmptyState icon={faClockRotateLeft} title="Nothing played yet" />
           ) : (
             <GlassList className="px-1 py-1">
               {history.map((entry) => (
@@ -434,6 +406,8 @@ export function LibraryScreen() {
           )}
         </div>
       ) : null}
+      </div>
+      </div>
 
       <Sheet
         open={createOpen}
@@ -489,6 +463,6 @@ export function LibraryScreen() {
         onConfirm={() => void handleClearHistory()}
         onCancel={() => setClearHistoryOpen(false)}
       />
-    </div>
+    </Page>
   );
 }

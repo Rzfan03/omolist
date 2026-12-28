@@ -6,8 +6,10 @@ import {
   ConfirmDialog,
   EmptyState,
   GlassButton,
+  GlassList,
   IconButton,
   MediaArtwork,
+  Page,
 } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
@@ -43,11 +45,11 @@ export function HistoryScreen() {
   }
 
   return (
-    <div className="px-4 pb-6">
-      <div className="mb-4 flex items-center gap-2">
+    <Page width="narrow">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Listening history</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink sm:text-2xl">Listening history</h1>
           <p className="text-xs text-ink-tertiary">
             {history.length} plays · {formatDuration(totalMs)} listened
           </p>
@@ -61,19 +63,15 @@ export function HistoryScreen() {
       </div>
 
       {history.length === 0 ? (
-        <EmptyState
-          icon={faClockRotateLeft}
-          title="No listening history"
-          description="Recorded plays appear here and power OMO Wrapped. You can disable history recording in Settings."
-        />
+        <EmptyState icon={faClockRotateLeft} title="No listening history" />
       ) : (
-        <div className="space-y-1">
+        <GlassList className="px-1 py-1">
           {history.map((entry) => (
             <button
               key={entry.id}
               type="button"
               onClick={() => playContext([entry.song], 0)}
-              className="flex min-h-[64px] w-full items-center gap-3 rounded-medium px-1.5 py-1 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+              className="flex min-h-[64px] w-full items-center gap-3 rounded-medium px-2 py-1.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
             >
               <MediaArtwork path={entry.song.artworkUrl} alt={entry.song.title} className="h-11 w-11" />
               <span className="min-w-0 flex-1">
@@ -88,7 +86,7 @@ export function HistoryScreen() {
               </span>
             </button>
           ))}
-        </div>
+        </GlassList>
       )}
 
       <ConfirmDialog
@@ -100,6 +98,6 @@ export function HistoryScreen() {
         onConfirm={() => void handleClear()}
         onCancel={() => setClearOpen(false)}
       />
-    </div>
+    </Page>
   );
 }

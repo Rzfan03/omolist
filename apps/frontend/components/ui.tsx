@@ -5,13 +5,14 @@ import {
   faCircleExclamation,
   faCompactDisc,
   faMusic,
-  faSpinner,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import gsap from "gsap";
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
@@ -21,8 +22,38 @@ import {
 } from "react";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
-import { useAppStore } from "@/lib/store";
+import {
+  motionIsReduced,
+  prefersReducedMotion,
+  useMotionReduced,
+  useMotionReveal,
+} from "@/lib/motion";
+import { useAppStore, type ToastMessage } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+export function Page({
+  children,
+  className,
+  width = "default",
+}: {
+  children: ReactNode;
+  className?: string;
+  width?: "default" | "narrow" | "wide";
+}) {
+  return (
+    <div
+      className={cn(
+        "mx-auto w-full px-4 pb-8 pt-1 sm:px-6 lg:px-8 lg:pb-12",
+        width === "narrow" && "max-w-[920px]",
+        width === "default" && "max-w-[1200px]",
+        width === "wide" && "max-w-[1360px]",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function GlassCard({
   children,
@@ -33,11 +64,21 @@ export function GlassCard({
   className?: string;
   strong?: boolean;
 }) {
-  return <div className={cn(strong ? "glass-strong" : "glass", "rounded-large", className)}>{children}</div>;
+  const ref = useMotionReveal<HTMLDivElement>({ y: 16, scale: 0.99 });
+  return (
+    <div ref={ref} className={cn(strong ? "glass-strong" : "glass", "rounded-large", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function GlassList({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("glass divide-y divide-line overflow-hidden rounded-large", className)}>{children}</div>;
+  const ref = useMotionReveal<HTMLDivElement>({ y: 14, scale: 0.992 });
+  return (
+    <div ref={ref} className={cn("glass divide-y divide-line overflow-hidden rounded-large", className)}>
+      {children}
+    </div>
+  );
 }
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "outline";
@@ -60,10 +101,10 @@ export function GlassButton({
   const base =
     "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[background-color,color,transform,opacity] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-45 disabled:active:scale-100";
   const variants: Record<ButtonVariant, string> = {
-    primary: "bg-ink text-bg hover:bg-ink/90",
-    secondary: "glass text-ink hover:bg-ink/10",
+    primary: "glass-active text-ink",
+    secondary: "glass-button text-ink",
     ghost: "text-ink hover:bg-ink/10",
-    outline: "border border-line text-ink hover:bg-ink/10",
+    outline: "glass-button text-ink",
   };
   const sizes: Record<ButtonSize, string> = {
     sm: "min-h-[44px] px-4 text-[13px]",
@@ -75,9 +116,10 @@ export function GlassButton({
       type={type}
       className={cn(base, variants[variant], sizes[size], className)}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <Icon icon={faSpinner} className="h-4 w-4 animate-spin" /> : null}
+      {loading ? <LoadingDots /> : null}
       {children}
     </button>
   );
@@ -102,10 +144,8 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-[background-color,color,transform] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-40 disabled:active:scale-100",
-        active
-          ? "border-transparent bg-ink text-bg"
-          : "border-line bg-glass text-ink hover:bg-ink/10",
+        "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform,box-shadow] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 disabled:opacity-40 disabled:active:scale-100",
+        active ? "glass-active text-ink" : "glass-button text-ink",
         className,
       )}
       {...props}
@@ -116,7 +156,7 @@ export function IconButton({
 }
 
 const fieldBase =
-  "w-full rounded-medium border bg-glass px-4 text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-ink/30 disabled:opacity-50";
+  "w-full rounded-medium border border-transparent bg-glass px-4 text-[15px] text-ink shadow-sm placeholder:text-ink-tertiary focus:outline-none focus:ring-2 focus:ring-ink/30 disabled:opacity-50";
 
 export interface TextInputProps {
   label: string;
@@ -165,7 +205,7 @@ export function TextInput({
 }: TextInputProps) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
-  const borderClass = error ? "border-ink/60" : "border-line";
+  const borderClass = error ? "border-ink/60" : "border-transparent";
   const describedBy = error || helper ? `${fieldId}-help` : undefined;
   return (
     <div className={cn("space-y-2", className)}>
@@ -253,14 +293,14 @@ export function Toggle({
       </span>
       <span
         className={cn(
-          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors",
-          checked ? "border-transparent bg-ink" : "border-line bg-glass",
+          "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors",
+          checked ? "glass-active" : "glass-button",
         )}
       >
         <span
           className={cn(
-            "inline-block h-5 w-5 rounded-full transition-transform",
-            checked ? "translate-x-6 bg-bg" : "translate-x-1 bg-ink",
+            "inline-block h-5 w-5 rounded-full transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+            checked ? "translate-x-6 bg-ink shadow-sm" : "translate-x-1 bg-ink/45",
           )}
         />
       </span>
@@ -325,8 +365,9 @@ export function ScreenHeader({
   action?: ReactNode;
   className?: string;
 }) {
+  const ref = useMotionReveal<HTMLElement>({ y: 12 });
   return (
-    <header className={cn("mb-5 flex items-end justify-between gap-3", className)}>
+    <header ref={ref} className={cn("mb-5 flex items-end justify-between gap-3", className)}>
       <div className="min-w-0">
         {eyebrow ? <p className="mb-1 truncate text-[13px] font-medium text-ink-secondary">{eyebrow}</p> : null}
         <h1 className="truncate text-[32px] font-bold leading-none tracking-[-0.03em] text-ink">{title}</h1>
@@ -347,8 +388,9 @@ export function SectionHeader({
   action?: ReactNode;
   className?: string;
 }) {
+  const ref = useMotionReveal<HTMLDivElement>({ y: 10 });
   return (
-    <div className={cn("mb-3 flex items-end justify-between gap-3", className)}>
+    <div ref={ref} className={cn("mb-3 flex items-end justify-between gap-3", className)}>
       <div className="min-w-0">
         <h2 className="text-[21px] font-bold leading-tight tracking-[-0.02em] text-ink">{title}</h2>
         {subtitle ? <p className="mt-0.5 text-xs text-ink-tertiary">{subtitle}</p> : null}
@@ -375,7 +417,7 @@ export function SegmentedTabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn("glass omo-scroll flex gap-1 overflow-x-auto rounded-full p-1", className)}
+      className={cn("glass-button omo-scroll flex gap-1 overflow-x-auto rounded-full p-1", className)}
     >
       {items.map((item) => {
         const selected = value === item.id;
@@ -387,8 +429,8 @@ export function SegmentedTabs<T extends string>({
             aria-selected={selected}
             onClick={() => onChange(item.id)}
             className={cn(
-              "min-h-[44px] flex-1 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
-              selected ? "bg-ink text-bg" : "text-ink-secondary hover:bg-ink/10 hover:text-ink",
+              "relative min-h-[44px] flex-1 shrink-0 rounded-full px-4 text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+              selected ? "glass-active text-ink" : "text-ink-secondary hover:bg-ink/5 hover:text-ink",
             )}
           >
             {item.label}
@@ -408,27 +450,94 @@ export function EmptyState({
 }: {
   icon?: IconDefinition;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
   className?: string;
 }) {
+  const ref = useMotionReveal<HTMLDivElement>({ y: 14, scale: 0.98 });
   return (
-    <div className={cn("glass flex flex-col items-center rounded-xl px-6 py-9 text-center", className)}>
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ink/10 text-ink-secondary">
-        <Icon icon={icon} className="h-5 w-5" />
+    <div ref={ref} className={cn("glass flex flex-col items-center rounded-xl px-6 py-9 text-center", className)}>
+      <span className="flex h-12 w-12 items-center justify-center text-ink-tertiary">
+        <Icon icon={icon} className="h-7 w-7" />
       </span>
-      <h3 className="mt-4 text-base font-semibold text-ink">{title}</h3>
-      <p className="mt-1.5 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">{description}</p>
+      <h3 className="mt-3 text-base font-semibold text-ink">{title}</h3>
+      {description ? (
+        <p className="mt-1.5 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">{description}</p>
+      ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }
 
-export function LoadingState({ label = "Loading" }: { label?: string }) {
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn("omo-skeleton block", className)} />;
+}
+
+export function LoadingDots({ className, label }: { className?: string; label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-10 text-sm text-ink-secondary" role="status">
-      <Icon icon={faSpinner} className="h-4 w-4 animate-spin" />
-      {label}
+    <span
+      className={cn("omo-loading-dots", className)}
+      role={label ? "status" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
+
+export function SkeletonRows({
+  rows = 4,
+  className,
+  artwork = true,
+}: {
+  rows?: number;
+  className?: string;
+  artwork?: boolean;
+}) {
+  return (
+    <div className={cn("glass space-y-1 rounded-large p-2", className)} aria-hidden="true">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="flex min-h-[60px] items-center gap-3 px-1.5 py-1">
+          {artwork ? <Skeleton className="h-11 w-11 shrink-0 rounded-[12px]" /> : null}
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-1/2" />
+            <Skeleton className="h-3 w-1/3" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonCards({ count = 4, className }: { count?: number; className?: string }) {
+  return (
+    <div
+      className={cn("grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4", className)}
+      aria-hidden="true"
+    >
+      {Array.from({ length: count }).map((_, index) => (
+        <div key={index}>
+          <Skeleton className="aspect-square w-full rounded-large" />
+          <Skeleton className="mt-2.5 h-3.5 w-4/5" />
+          <Skeleton className="mt-2 h-3 w-3/5" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function LoadingState({ label = "Loading", rows = 3 }: { label?: string; rows?: number }) {
+  return (
+    <div className="space-y-3 py-2" role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      <SkeletonRows rows={rows} />
+      <div className="flex items-center justify-center gap-2 text-xs text-ink-tertiary" aria-hidden="true">
+        <LoadingDots />
+        <span>{label}</span>
+      </div>
     </div>
   );
 }
@@ -442,12 +551,17 @@ export function ErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const ref = useMotionReveal<HTMLDivElement>({ y: 14, scale: 0.98 });
   return (
-    <div className={cn("glass flex flex-col items-center rounded-xl px-6 py-8 text-center", className)} role="alert">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ink/10 text-ink">
-        <Icon icon={faCircleExclamation} className="h-4 w-4" />
+    <div
+      ref={ref}
+      className={cn("glass flex flex-col items-center rounded-xl px-6 py-8 text-center", className)}
+      role="alert"
+    >
+      <span className="flex h-11 w-11 items-center justify-center text-ink-secondary">
+        <Icon icon={faCircleExclamation} className="h-6 w-6" />
       </span>
-      <p className="mt-3 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">{message}</p>
+      <p className="mt-2 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">{message}</p>
       {onRetry ? (
         <GlassButton variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
           Try again
@@ -462,11 +576,13 @@ export function Artwork({
   alt,
   className,
   icon = faMusic,
+  priority = false,
 }: {
   src?: string | null;
   alt: string;
   className?: string;
   icon?: IconDefinition;
+  priority?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -476,7 +592,7 @@ export function Artwork({
   return (
     <div
       className={cn(
-        "relative flex shrink-0 aspect-square items-center justify-center overflow-hidden rounded-medium border border-line bg-ink/5",
+        "relative flex shrink-0 aspect-square items-center justify-center overflow-hidden rounded-medium bg-ink/5 shadow-sm",
         className,
       )}
     >
@@ -486,7 +602,9 @@ export function Artwork({
           alt={alt}
           width={640}
           height={640}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
+          decoding="async"
           className="h-full w-full object-cover"
           onError={() => setFailed(true)}
         />
@@ -547,14 +665,16 @@ export function MediaArtwork({
   alt,
   className,
   icon,
+  priority = false,
 }: {
   path?: string | null;
   alt: string;
   className?: string;
   icon?: IconDefinition;
+  priority?: boolean;
 }) {
   const url = useMediaUrl(path);
-  return <Artwork src={url} alt={alt} className={className} icon={icon} />;
+  return <Artwork src={url} alt={alt} className={className} icon={icon} priority={priority} />;
 }
 
 export function Avatar({
@@ -578,7 +698,7 @@ export function Avatar({
       role="img"
       aria-label={`${name} avatar`}
       className={cn(
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-ink/10 text-[11px] font-bold text-ink",
+        "inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/10 shadow-sm text-[11px] font-bold text-ink",
         className,
       )}
     >
@@ -608,6 +728,90 @@ export function Sheet({
   fullHeight?: boolean;
   scrollRef?: RefObject<HTMLDivElement | null>;
 }) {
+  const [rendered, setRendered] = useState(open);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrimRef = useRef<HTMLButtonElement | null>(null);
+  const reducedMotion = useMotionReduced();
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    if (!rendered) {
+      return;
+    }
+    const panel = panelRef.current;
+    const scrim = scrimRef.current;
+    if (!panel || !scrim || reducedMotion || prefersReducedMotion()) {
+      if (panel) {
+        gsap.set(panel, { clearProps: "opacity,transform" });
+      }
+      if (scrim) {
+        gsap.set(scrim, { clearProps: "opacity,transform" });
+      }
+      setRendered(false);
+      return;
+    }
+    gsap.killTweensOf([panel, scrim]);
+    const timeline = gsap.timeline({
+      onComplete: () => {
+        setRendered(false);
+      },
+    });
+    timeline
+      .to(scrim, { opacity: 0, duration: 0.18, ease: "power1.in" }, 0)
+      .to(panel, { y: 48, opacity: 0, duration: 0.22, ease: "power2.in" }, 0);
+    return () => {
+      timeline.kill();
+    };
+  }, [open, rendered, reducedMotion]);
+
+  useEffect(() => {
+    if (!open || !rendered) {
+      return;
+    }
+    const panel = panelRef.current;
+    const scrim = scrimRef.current;
+    if (!panel || !scrim) {
+      return;
+    }
+    gsap.killTweensOf([panel, scrim]);
+    if (reducedMotion || prefersReducedMotion()) {
+      gsap.set(panel, { clearProps: "opacity,transform" });
+      gsap.set(scrim, { clearProps: "opacity,transform" });
+      return;
+    }
+    const showTimeline = gsap.timeline();
+    showTimeline
+      .fromTo(scrim, { opacity: 0 }, { opacity: 1, duration: 0.22, ease: "power1.out" }, 0)
+      .fromTo(
+        panel,
+        { y: 44, opacity: 0, scale: 0.985 },
+        {
+          y: 0,
+          opacity: 1,
+          scale: 1,
+          duration: 0.4,
+          ease: "power3.out",
+          clearProps: "opacity,transform",
+        },
+        0,
+      );
+    const content = panel.querySelector<HTMLElement>("[data-sheet-content]");
+    if (content) {
+      showTimeline.fromTo(
+        content,
+        { y: 8, opacity: 0.55 },
+        { y: 0, opacity: 1, duration: 0.3, ease: "power2.out", clearProps: "opacity,transform" },
+        0.06,
+      );
+    }
+    return () => {
+      showTimeline.kill();
+    };
+  }, [open, rendered, reducedMotion]);
+
   useEffect(() => {
     if (!open) {
       return;
@@ -620,21 +824,24 @@ export function Sheet({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
-  if (!open) {
+
+  if (!rendered) {
     return null;
   }
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <button
+        ref={scrimRef}
         type="button"
         aria-label="Close"
         className="absolute inset-0 bg-black/45 backdrop-blur-md"
         onClick={onClose}
       />
       <div
+        ref={panelRef}
         className={cn(
-          "glass-strong relative z-10 flex w-full max-w-[440px] flex-col rounded-t-sheet border-b-0",
-          fullHeight ? "h-[92dvh]" : "max-h-[86dvh]",
+          "glass-strong relative z-10 flex w-full max-w-[620px] flex-col rounded-t-sheet border-b-0 shadow-2xl",
+          fullHeight ? "omo-sheet-full" : "omo-sheet-auto",
         )}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-ink/25" aria-hidden="true" />
@@ -642,11 +849,15 @@ export function Sheet({
           <h2 className="truncate text-[19px] font-bold tracking-[-0.01em] text-ink">{title}</h2>
           <IconButton icon={faXmark} label="Close" size="sm" onClick={onClose} />
         </div>
-        <div ref={scrollRef} className="omo-scroll relative flex-1 overflow-y-auto px-5 pb-6 pt-1">
+        <div
+          ref={scrollRef}
+          data-sheet-content
+          className="omo-scroll relative flex-1 overflow-y-auto px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1"
+        >
           {children}
         </div>
         {footer ? (
-          <div className="border-t border-line px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>
+          <div className="px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>
         ) : null}
       </div>
     </div>
@@ -687,28 +898,113 @@ export function ConfirmDialog({
   );
 }
 
+function ToastItem({
+  toast,
+  onDismiss,
+  leaving = false,
+}: {
+  toast: ToastMessage;
+  onDismiss: (id: number) => void;
+  leaving?: boolean;
+}) {
+  const ref = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || motionIsReduced()) {
+      return;
+    }
+    const tween = gsap.fromTo(
+      element,
+      { y: -18, opacity: 0, scale: 0.96 },
+      { y: 0, opacity: 1, scale: 1, duration: 0.36, ease: "back.out(1.4)", clearProps: "opacity,transform" },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !leaving || motionIsReduced()) {
+      return;
+    }
+    gsap.killTweensOf(element);
+    const tween = gsap.to(element, {
+      y: -12,
+      opacity: 0,
+      scale: 0.95,
+      duration: 0.18,
+      ease: "power1.in",
+    });
+    return () => {
+      tween.kill();
+    };
+  }, [leaving]);
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={() => onDismiss(toast.id)}
+      className="glass-strong pointer-events-auto flex min-h-[44px] max-w-[420px] items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-sm text-ink shadow-xl"
+      style={leaving ? { pointerEvents: "none" } : undefined}
+      role={toast.tone === "error" ? "alert" : "status"}
+    >
+      <Icon
+        icon={toast.tone === "error" ? faCircleExclamation : faCheck}
+        className="h-3.5 w-3.5 shrink-0 text-ink-secondary"
+      />
+      <span className="leading-snug">{toast.message}</span>
+    </button>
+  );
+}
+
 export function ToastHost() {
   const toasts = useAppStore((state) => state.toasts);
   const dismiss = useAppStore((state) => state.dismissToast);
-  if (toasts.length === 0) {
+  const [leaving, setLeaving] = useState<ToastMessage[]>([]);
+  const previousRef = useRef<ToastMessage[]>([]);
+  const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const previous = previousRef.current;
+    const removed = previous.filter((item) => !toasts.some((toast) => toast.id === item.id));
+    previousRef.current = toasts;
+    if (removed.length === 0) {
+      return;
+    }
+    setLeaving((current) => [...current.filter((item) => !removed.some((gone) => gone.id === item.id)), ...removed]);
+    removed.forEach((item) => {
+      const timer = window.setTimeout(() => {
+        setLeaving((current) => current.filter((entry) => entry.id !== item.id));
+      }, 210);
+      timersRef.current.push(timer);
+    });
+  }, [toasts]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
+  const visible = [
+    ...toasts,
+    ...leaving.filter((item) => !toasts.some((toast) => toast.id === item.id)),
+  ];
+  if (visible.length === 0) {
     return null;
   }
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-[100] flex flex-col items-center gap-2 px-4">
-      {toasts.map((toast) => (
-        <button
+      {visible.map((toast) => (
+        <ToastItem
           key={toast.id}
-          type="button"
-          onClick={() => dismiss(toast.id)}
-          className="glass-strong pointer-events-auto flex min-h-[44px] max-w-[420px] items-center gap-2.5 rounded-full px-4 py-2.5 text-left text-sm text-ink shadow-xl"
-          role={toast.tone === "error" ? "alert" : "status"}
-        >
-          <Icon
-            icon={toast.tone === "error" ? faCircleExclamation : faCheck}
-            className="h-3.5 w-3.5 shrink-0 text-ink-secondary"
-          />
-          <span className="leading-snug">{toast.message}</span>
-        </button>
+          toast={toast}
+          onDismiss={dismiss}
+          leaving={!toasts.some((active) => active.id === toast.id)}
+        />
       ))}
     </div>
   );
@@ -716,7 +1012,7 @@ export function ToastHost() {
 
 export function SongPlaceholder({ className }: { className?: string }) {
   return (
-    <span className={cn("flex items-center justify-center rounded-medium border border-line bg-ink/5", className)}>
+    <span className={cn("flex items-center justify-center rounded-medium bg-ink/5 shadow-sm", className)}>
       <Icon icon={faCompactDisc} className="h-1/2 w-1/2 text-ink-tertiary" />
     </span>
   );

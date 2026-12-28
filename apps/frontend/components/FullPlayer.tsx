@@ -7,6 +7,7 @@ import {
   faClock,
   faForwardStep,
   faHeart as faHeartSolid,
+  faImage,
   faListUl,
   faMicrophoneLines,
   faPause,
@@ -15,39 +16,65 @@ import {
   faRepeat,
   faShuffle,
   faSliders,
-  faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
 import { faHeart } from "@fortawesome/free-regular-svg-icons";
 import gsap from "gsap";
 import { useEffect, useRef, useState } from "react";
+import { AmbientBackground } from "@/components/AmbientBackground";
 import { LyricsView } from "@/components/LyricsView";
-import { EmptyState, GlassButton, IconButton, MediaArtwork, Sheet, SliderRow } from "@/components/ui";
+import {
+  EmptyState,
+  GlassButton,
+  IconButton,
+  LoadingDots,
+  MediaArtwork,
+  Sheet,
+  SliderRow,
+} from "@/components/ui";
 import { Icon } from "@/lib/icons";
+import { useMotionReduced, useIsomorphicLayoutEffect } from "@/lib/motion";
 import { selectCurrentSong, useAppStore } from "@/lib/store";
 import { cn, formatDuration } from "@/lib/utils";
+
+function findVisibleMiniSurface(): HTMLElement | null {
+  const candidates = document.querySelectorAll<HTMLElement>("[data-mini-surface]");
+  for (const candidate of candidates) {
+    const rect = candidate.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+const hiddenFace = {
+  backfaceVisibility: "hidden" as const,
+  WebkitBackfaceVisibility: "hidden" as const,
+};
 
 function PlayerTool({
   icon,
   label,
   onClick,
   active = false,
+  pressed,
 }: {
   icon: Parameters<typeof Icon>[0]["icon"];
   label: string;
   onClick: () => void;
   active?: boolean;
+  pressed?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
       className={cn(
-        "flex h-12 w-12 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
-        active
-          ? "border-transparent bg-ink text-bg"
-          : "border-line bg-glass text-ink hover:bg-ink/10",
+        "omo-press flex h-12 w-12 items-center justify-center rounded-full transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+        active ? "glass-active text-ink" : "glass-button text-ink",
       )}
     >
       <Icon icon={icon} className="h-[18px] w-[18px]" />
@@ -70,7 +97,6 @@ export function FullPlayer() {
   const playbackError = useAppStore((state) => state.playbackError);
   const liked = useAppStore((state) => (song ? state.liked.some((item) => item.id === song.id) : false));
   const sleepTimerEndsAt = useAppStore((state) => state.sleepTimerEndsAt);
-  const capabilities = useAppStore((state) => state.capabilities);
 
   const setPlayerOpen = useAppStore((state) => state.setPlayerOpen);
   const setQueueOpen = useAppStore((state) => state.setQueueOpen);
@@ -88,12 +114,24 @@ export function FullPlayer() {
   const navigate = useAppStore((state) => state.navigate);
   const switchTab = useAppStore((state) => state.switchTab);
 
+  const [rendered, setRendered] = useState(open);
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const spacerRef = useRef<HTMLDivElement | null>(null);
   const artRef = useRef<HTMLDivElement | null>(null);
+  const flipRef = useRef<HTMLDivElement | null>(null);
+  const metaRef = useRef<HTMLDivElement | null>(null);
+  const lastRotationRef = useRef(0);
+  const scrollRangeRef = useRef(0);
+  const expandedTitleHeightRef = useRef(0);
+  const scrollProgressRef = useRef(0);
   const songId = song?.id ?? null;
+  const reducedMotion = useMotionReduced();
 
   useEffect(() => {
     if (!open) {
@@ -104,70 +142,302 @@ export function FullPlayer() {
   }, [open]);
 
   useEffect(() => {
-    if (!open || !rootRef.current || settings.reducedMotion) {
+    if (open) {
+      setRendered(true);
+      return;
+    }
+    if (!rendered) {
       return;
     }
     const element = rootRef.current;
-    const tween = gsap.fromTo(
-      element,
-      { y: 36, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.3, ease: "power2.out" },
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [open, settings.reducedMotion]);
-
-  useEffect(() => {
-    if (!open || !songId || !artRef.current || settings.reducedMotion) {
+    if (!element) {
+      setRendered(false);
       return;
     }
-    const target = artRef.current;
-    const tween = gsap.fromTo(
-      target,
-      { scale: 0.97, opacity: 0.6 },
-      { scale: 1, opacity: 1, duration: 0.38, ease: "power2.out" },
+    const content = contentRef.current;
+    const ambient = element.querySelector<HTMLElement>(".ambient-stage");
+    const target = findVisibleMiniSurface();
+    if (reducedMotion || !target) {
+      if (reducedMotion) {
+        gsap.killTweensOf(element);
+        gsap.set(element, {
+          clearProps: "opacity,transform,backgroundColor,borderRadius,transformOrigin",
+        });
+        if (content) {
+          gsap.set(content, { clearProps: "opacity" });
+        }
+        if (ambient) {
+          gsap.set(ambient, { clearProps: "opacity" });
+        }
+        setRendered(false);
+        return;
+      }
+      gsap.killTweensOf(element);
+      const tween = gsap.to(element, {
+        y: 44,
+        opacity: 0,
+        scale: 0.985,
+        duration: 0.22,
+        ease: "power2.in",
+        onComplete: () => {
+          setRendered(false);
+        },
+      });
+      return () => {
+        tween.kill();
+      };
+    }
+    const sourceRect = element.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    if (sourceRect.width === 0 || sourceRect.height === 0 || targetRect.width === 0 || targetRect.height === 0) {
+      setRendered(false);
+      return;
+    }
+    const targetStyle = getComputedStyle(target);
+    const sourceCenterX = sourceRect.left + sourceRect.width / 2;
+    const sourceCenterY = sourceRect.top + sourceRect.height / 2;
+    const targetCenterX = targetRect.left + targetRect.width / 2;
+    const targetCenterY = targetRect.top + targetRect.height / 2;
+    gsap.killTweensOf(element);
+    if (content) {
+      gsap.killTweensOf(content);
+    }
+    if (ambient) {
+      gsap.killTweensOf(ambient);
+    }
+    target.style.opacity = "0";
+    const timeline = gsap.timeline({
+      onComplete: () => {
+        target.style.opacity = "";
+        setRendered(false);
+      },
+    });
+    if (content) {
+      timeline.to(content, { opacity: 0, duration: 0.16, ease: "power1.in" }, 0);
+    }
+    if (ambient) {
+      timeline.to(ambient, { opacity: 0, duration: 0.16, ease: "power1.in" }, 0);
+    }
+    timeline.to(
+      element,
+      {
+        x: targetCenterX - sourceCenterX,
+        y: targetCenterY - sourceCenterY,
+        scaleX: targetRect.width / sourceRect.width,
+        scaleY: targetRect.height / sourceRect.height,
+        borderRadius: targetStyle.borderRadius || "22px",
+        backgroundColor: targetStyle.backgroundColor,
+        transformOrigin: "50% 50%",
+        duration: 0.38,
+        ease: "power3.inOut",
+      },
+      0,
     );
     return () => {
-      tween.kill();
+      timeline.kill();
+      target.style.opacity = "";
+      gsap.set(element, {
+        clearProps: "opacity,transform,backgroundColor,borderRadius,transformOrigin",
+      });
+      if (content) {
+        gsap.set(content, { clearProps: "opacity" });
+      }
+      if (ambient) {
+        gsap.set(ambient, { clearProps: "opacity" });
+      }
     };
-  }, [open, songId, settings.reducedMotion]);
+  }, [open, rendered, reducedMotion]);
 
-  if (!open) {
+  useEffect(() => {
+    if (!open || !rendered) {
+      return;
+    }
+    const element = rootRef.current;
+    if (!element) {
+      return;
+    }
+    const content = contentRef.current;
+    const ambient = element.querySelector<HTMLElement>(".ambient-stage");
+    gsap.killTweensOf(element);
+    if (content) {
+      gsap.killTweensOf(content);
+    }
+    if (ambient) {
+      gsap.killTweensOf(ambient);
+    }
+    gsap.set(element, {
+      clearProps: "opacity,transform,backgroundColor,borderRadius,transformOrigin",
+    });
+    if (content) {
+      gsap.set(content, { clearProps: "opacity" });
+    }
+    if (ambient) {
+      gsap.set(ambient, { clearProps: "opacity" });
+    }
+    if (reducedMotion) {
+      return;
+    }
+    const timeline = gsap.timeline();
+    timeline.fromTo(
+      element,
+      { y: 44, opacity: 0, scale: 0.985 },
+      { y: 0, opacity: 1, scale: 1, duration: 0.4, ease: "power3.out", clearProps: "opacity,transform" },
+    );
+    return () => {
+      timeline.kill();
+    };
+  }, [open, rendered, reducedMotion]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!open || !rendered) {
+      return;
+    }
+    const panel = panelRef.current;
+    const title = titleRef.current;
+    const spacer = spacerRef.current;
+    if (!panel || !title || !spacer) {
+      return;
+    }
+    panel.scrollTop = 0;
+    spacer.style.height = "0px";
+    title.style.fontSize = "";
+    title.style.lineHeight = "";
+    scrollProgressRef.current = 0;
+    if (reducedMotion) {
+      scrollRangeRef.current = 0;
+      return;
+    }
+    expandedTitleHeightRef.current = title.offsetHeight;
+    scrollRangeRef.current = Math.max(0, panel.scrollHeight - panel.clientHeight);
+    const onResize = () => {
+      if (panel.scrollTop > 0) {
+        return;
+      }
+      title.style.fontSize = "";
+      title.style.lineHeight = "";
+      spacer.style.height = "0px";
+      expandedTitleHeightRef.current = title.offsetHeight;
+      scrollRangeRef.current = Math.max(0, panel.scrollHeight - panel.clientHeight);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open, rendered, songId, playbackError, reducedMotion]);
+
+  function handlePanelScroll() {
+    const panel = panelRef.current;
+    const title = titleRef.current;
+    const spacer = spacerRef.current;
+    if (!panel || !title || !spacer || reducedMotion) {
+      return;
+    }
+    const range = scrollRangeRef.current;
+    if (range <= 0) {
+      return;
+    }
+    const progress = Math.max(0, Math.min(1, panel.scrollTop / range));
+    if (Math.abs(progress - scrollProgressRef.current) < 0.002) {
+      return;
+    }
+    scrollProgressRef.current = progress;
+    const eased = progress * progress * (3 - 2 * progress);
+    title.style.fontSize = `${26 - 10 * eased}px`;
+    title.style.lineHeight = `${1.08 + 0.16 * eased}`;
+    const collapsedHeight = title.offsetHeight;
+    const freed = Math.max(0, expandedTitleHeightRef.current - collapsedHeight);
+    spacer.style.height = `${freed}px`;
+  }
+
+  useEffect(() => {
+    if (!open) {
+      const element = flipRef.current;
+      if (element) {
+        gsap.killTweensOf(element);
+        gsap.set(element, { rotationY: 0, scale: 1 });
+      }
+      lastRotationRef.current = 0;
+      return;
+    }
+    const element = flipRef.current;
+    if (!element) {
+      return;
+    }
+    const rotation = lyricsOpen ? 180 : 0;
+    if (reducedMotion) {
+      gsap.killTweensOf(element);
+      gsap.set(element, { rotationY: rotation, scale: 1 });
+      lastRotationRef.current = rotation;
+      return;
+    }
+    if (lastRotationRef.current === rotation) {
+      return;
+    }
+    lastRotationRef.current = rotation;
+    gsap.killTweensOf(element);
+    const timeline = gsap.timeline();
+    timeline
+      .to(element, { rotationY: rotation, scale: 0.94, duration: 0.26, ease: "power2.in" })
+      .to(element, { scale: 1, duration: 0.42, ease: "power3.out" }, 0.26);
+    return () => {
+      timeline.kill();
+    };
+  }, [lyricsOpen, open, reducedMotion]);
+
+  useEffect(() => {
+    if (!open || !songId) {
+      return;
+    }
+    const targets = [artRef.current, metaRef.current].filter(
+      (element): element is HTMLDivElement => Boolean(element),
+    );
+    if (targets.length === 0 || reducedMotion) {
+      return;
+    }
+    const timeline = gsap.timeline();
+    if (artRef.current) {
+      timeline.fromTo(
+        artRef.current,
+        { scale: 0.97, opacity: 0.6 },
+        { scale: 1, opacity: 1, duration: 0.38, ease: "power2.out", clearProps: "opacity,transform" },
+        0,
+      );
+    }
+    if (metaRef.current) {
+      timeline.fromTo(
+        metaRef.current,
+        { y: 10, opacity: 0.55 },
+        { y: 0, opacity: 1, duration: 0.32, ease: "power2.out", clearProps: "opacity,transform" },
+        0.04,
+      );
+    }
+    return () => {
+      timeline.kill();
+    };
+  }, [open, songId, reducedMotion]);
+
+  if (!rendered) {
     return null;
   }
 
   const maxDuration = Math.max(1, durationMs || song?.durationMs || 0);
   const progress = Math.min(positionMs, maxDuration);
   const remaining = Math.max(0, maxDuration - progress);
-  const showBackdrop =
-    Boolean(song?.artworkUrl) &&
-    settings.dynamicArtworkBackground &&
-    settings.blurEnabled &&
-    !settings.reducedTransparency;
   const nextItem = song ? queue[currentIndex + 1] ?? null : null;
 
   return (
     <div
       ref={rootRef}
-      className="player-stage fixed inset-0 z-40 flex justify-center overflow-hidden bg-bg text-ink"
+      className={cn(
+        "player-stage fixed inset-0 z-40 flex justify-center overflow-hidden bg-bg text-ink",
+        !open && "pointer-events-none",
+      )}
       role="dialog"
       aria-modal="true"
       aria-label="Now playing"
     >
-      <div className="relative flex h-[100dvh] w-full max-w-[440px] flex-col overflow-hidden bg-bg sm:border-x sm:border-line">
-        {song && showBackdrop ? (
-          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            <MediaArtwork
-              path={song.artworkUrl}
-              alt=""
-              className="h-full w-full rounded-none border-0"
-            />
-            <div className="absolute inset-0 bg-bg/30" />
-            <div className="absolute inset-0 bg-gradient-to-b from-bg/45 via-bg/10 to-bg" />
-          </div>
-        ) : null}
-
+      <AmbientBackground contained />
+      <div ref={contentRef} className="omo-viewport relative z-10 flex w-full max-w-[560px] flex-col overflow-hidden lg:max-w-[1180px] lg:px-6 lg:py-4">
         <div className="relative z-10 flex min-h-0 flex-1 flex-col">
           <header className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <IconButton icon={faChevronDown} label="Close player" onClick={() => setPlayerOpen(false)} />
@@ -182,7 +452,6 @@ export function FullPlayer() {
               <EmptyState
                 icon={faListUl}
                 title="Nothing is playing"
-                description="Pick a song, album, or playlist and it will appear here."
                 action={
                   <GlassButton
                     onClick={() => {
@@ -196,28 +465,80 @@ export function FullPlayer() {
               />
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col">
-              {showBackdrop ? (
-                <div ref={artRef} className="min-h-0 flex-1" aria-hidden="true" />
-              ) : (
-                <div ref={artRef} className="mx-auto w-full max-w-[320px] shrink-0 px-5 pt-2">
-                  <MediaArtwork
-                    path={song.artworkUrl}
-                    alt={song.title}
-                    className="aspect-square w-full rounded-xl border border-line shadow-2xl"
-                  />
+            <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,430px)] lg:gap-8 lg:py-1">
+              <div className="mx-auto flex min-h-0 w-full flex-1 items-center justify-center px-5 py-3 lg:px-0 lg:py-2">
+                <div
+                  className="omo-player-art relative h-full min-h-0 w-full max-w-[380px] lg:max-w-[460px]"
+                  style={{ perspective: "1200px" }}
+                >
+                  <div
+                    ref={flipRef}
+                    className="relative h-full w-full"
+                    style={{ transformStyle: "preserve-3d" }}
+                  >
+                    <div
+                      className={cn(
+                        "absolute inset-0 flex items-center justify-center",
+                        lyricsOpen && "pointer-events-none",
+                      )}
+                      style={hiddenFace}
+                      aria-hidden={lyricsOpen}
+                      inert={lyricsOpen}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setLyricsOpen(true)}
+                        aria-label={`Show lyrics for ${song.title}`}
+                        title="Show lyrics"
+                        className="group flex h-full w-full items-center justify-center rounded-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                      >
+                        <MediaArtwork
+                          path={song.artworkUrl}
+                          alt={song.title}
+                          className="aspect-auto h-full w-full rounded-[26px] shadow-2xl transition-transform duration-200 group-hover:scale-[1.015] group-active:scale-[0.985]"
+                        />
+                      </button>
+                    </div>
+
+                    <div
+                      className={cn(
+                        "absolute inset-0",
+                        !lyricsOpen && "pointer-events-none",
+                      )}
+                      style={{ ...hiddenFace, transform: "rotateY(180deg)" }}
+                      aria-hidden={!lyricsOpen}
+                      inert={!lyricsOpen}
+                    >
+                      <div className="glass-strong flex h-full w-full flex-col overflow-hidden rounded-[26px] p-3 shadow-2xl">
+                        <div className="mb-1 flex shrink-0 items-center justify-between gap-2 pl-2">
+                          <p className="text-xs font-semibold text-ink-secondary">Lyrics</p>
+                          <IconButton
+                            icon={faImage}
+                            label="Show cover"
+                            size="sm"
+                            onClick={() => setLyricsOpen(false)}
+                          />
+                        </div>
+                        <div className="min-h-0 flex-1">
+                          <LyricsView song={song} positionMs={positionMs} onSeek={seek} active={lyricsOpen} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              )}
+              </div>
 
               <div
-                className={cn(
-                  "omo-scroll mt-auto shrink-0 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5",
-                  showBackdrop && "max-h-[66dvh]",
-                )}
+                ref={panelRef}
+                onScroll={handlePanelScroll}
+                className="player-panel omo-scroll omo-player-panel mt-auto shrink-0 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 lg:my-auto lg:px-6 lg:pb-6 lg:pt-6"
               >
-                <div className="flex items-start gap-1.5">
+                <div ref={metaRef} className="flex items-start gap-1.5">
                   <div className="min-w-0 flex-1 pb-1">
-                    <h1 className="text-balance text-[26px] font-bold leading-[1.08] tracking-[-0.03em] text-ink">
+                    <h1
+                      ref={titleRef}
+                      className="text-balance text-[26px] font-bold leading-[1.08] tracking-[-0.03em] text-ink"
+                    >
                       {song.title}
                     </h1>
                     <p className="mt-1.5 truncate text-base text-ink-secondary">{song.artist}</p>
@@ -235,7 +556,7 @@ export function FullPlayer() {
                 </div>
 
                 {playbackError ? (
-                  <div className="mt-4 rounded-medium border border-line bg-glass px-4 py-3" role="alert">
+                  <div className="mt-4 rounded-medium glass px-4 py-3" role="alert">
                     <p className="text-sm leading-relaxed text-ink">{playbackError}</p>
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       <GlassButton variant="secondary" size="sm" onClick={retryCurrent}>
@@ -252,9 +573,6 @@ export function FullPlayer() {
                         Find another track
                       </GlassButton>
                     </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-ink-tertiary">
-                      Streams can expire or be unavailable in some regions. OMO does not bypass access restrictions.
-                    </p>
                   </div>
                 ) : null}
 
@@ -280,10 +598,11 @@ export function FullPlayer() {
                     type="button"
                     onClick={toggleShuffle}
                     aria-label={shuffle ? "Shuffle on" : "Shuffle queue"}
+                    aria-pressed={shuffle}
                     title={shuffle ? "Shuffle on" : "Shuffle queue"}
                     className={cn(
                       "flex h-12 w-12 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
-                      shuffle ? "bg-ink text-bg" : "text-ink hover:bg-ink/10",
+                      shuffle ? "glass-active text-ink" : "text-ink hover:bg-ink/10",
                     )}
                   >
                     <Icon icon={faShuffle} className="h-[18px] w-[18px]" />
@@ -300,14 +619,16 @@ export function FullPlayer() {
                   <button
                     type="button"
                     onClick={togglePlay}
-                    aria-label={playing ? "Pause" : "Play"}
-                    title={playing ? "Pause" : "Play"}
-                    className="flex h-16 w-16 items-center justify-center rounded-full bg-ink text-bg shadow-2xl transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                    aria-label={loading ? "Loading track" : playing ? "Pause" : "Play"}
+                    title={loading ? "Loading track" : playing ? "Pause" : "Play"}
+                    aria-busy={loading || undefined}
+                    className="glass-active omo-press flex h-16 w-16 items-center justify-center rounded-full text-ink shadow-2xl transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                   >
-                    <Icon
-                      icon={loading ? faSpinner : playing ? faPause : faPlay}
-                      className={cn("h-6 w-6", loading && "animate-spin")}
-                    />
+                    {loading ? (
+                      <LoadingDots className="text-ink" />
+                    ) : (
+                      <Icon icon={playing ? faPause : faPlay} className="h-6 w-6" />
+                    )}
                   </button>
                   <button
                     type="button"
@@ -325,12 +646,12 @@ export function FullPlayer() {
                     title={`Repeat ${repeat}`}
                     className={cn(
                       "relative flex h-12 w-12 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
-                      repeat === "off" ? "text-ink hover:bg-ink/10" : "bg-ink text-bg",
+                      repeat === "off" ? "text-ink hover:bg-ink/10" : "glass-active text-ink",
                     )}
                   >
                     <Icon icon={faRepeat} className="h-[18px] w-[18px]" />
                     {repeat === "one" ? (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-bg text-[9px] font-bold text-ink">
+                      <span className="glass-strong absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-ink">
                         1
                       </span>
                     ) : null}
@@ -338,7 +659,13 @@ export function FullPlayer() {
                 </div>
 
                 <div className="mt-4 flex items-center justify-between px-2">
-                  <PlayerTool icon={faMicrophoneLines} label="Lyrics" onClick={() => setLyricsOpen(true)} />
+                  <PlayerTool
+                    icon={faMicrophoneLines}
+                    label={lyricsOpen ? "Show cover" : "Show lyrics"}
+                    pressed={lyricsOpen}
+                    active={lyricsOpen}
+                    onClick={() => setLyricsOpen((value) => !value)}
+                  />
                   <PlayerTool
                     icon={faListUl}
                     label={queue.length > 0 ? `Queue, ${queue.length} tracks` : "Queue"}
@@ -356,7 +683,7 @@ export function FullPlayer() {
                 <button
                   type="button"
                   onClick={() => setQueueOpen(true)}
-                  className="glass mt-4 flex min-h-[48px] w-full items-center gap-3 rounded-full px-4 py-2 text-left transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                  className="glass-button mt-4 flex min-h-[48px] w-full items-center gap-3 rounded-full px-4 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                 >
                   <span className="shrink-0 text-[11px] font-semibold text-ink-secondary">Up Next</span>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
@@ -364,12 +691,7 @@ export function FullPlayer() {
                   </span>
                   <Icon icon={faChevronUp} className="h-3.5 w-3.5 shrink-0 text-ink-secondary" />
                 </button>
-
-                {capabilities && !capabilities.backgroundAudio ? (
-                  <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-secondary">
-                    Audio plays while OMO stays visible. Android may pause playback when the app is suspended.
-                  </p>
-                ) : null}
+                <div ref={spacerRef} aria-hidden="true" className="shrink-0" />
               </div>
             </div>
           )}
@@ -377,10 +699,6 @@ export function FullPlayer() {
 
         {song ? (
           <>
-            <Sheet open={lyricsOpen} onClose={() => setLyricsOpen(false)} title="Lyrics" fullHeight>
-              <LyricsView song={song} positionMs={positionMs} onSeek={seek} />
-            </Sheet>
-
             <Sheet open={speedOpen} onClose={() => setSpeedOpen(false)} title="Playback speed">
               <SliderRow
                 label="Speed"
@@ -390,7 +708,6 @@ export function FullPlayer() {
                 value={settings.playbackSpeed}
                 displayValue={`${settings.playbackSpeed.toFixed(2)}x`}
                 onChange={(value) => updateSettings({ playbackSpeed: value })}
-                helper="Uses pitch-preserved playback when the device engine supports it. Bluetooth outputs may apply their own processing."
               />
               <div className="mt-3 flex flex-wrap gap-2">
                 {[0.75, 1, 1.25, 1.5, 2].map((speed) => (
@@ -411,9 +728,7 @@ export function FullPlayer() {
                 <section>
                   <h3 className="mb-2 text-sm font-medium text-ink">Sleep timer</h3>
                   {sleepTimerEndsAt !== null ? (
-                    <p className="mb-3 text-xs leading-relaxed text-ink-tertiary">
-                      Sleep timer active. Playback stops automatically when the timer ends.
-                    </p>
+                    <p className="mb-3 text-xs text-ink-tertiary">Timer active</p>
                   ) : null}
                   <div className="grid grid-cols-3 gap-2">
                     {[15, 30, 45, 60, 90].map((minutes) => (
@@ -469,11 +784,6 @@ export function FullPlayer() {
                     Audio effects and output
                   </GlassButton>
                 </section>
-
-                <p className="rounded-medium border border-line bg-glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
-                  Requested effects depend on the WebView audio engine and output device. Equalizer and visualizer run
-                  when the active track is a local file; remote streams stay unprocessed so playback is never silenced.
-                </p>
               </div>
             </Sheet>
           </>

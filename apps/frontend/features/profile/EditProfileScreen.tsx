@@ -7,6 +7,7 @@ import {
   GlassButton,
   IconButton,
   MediaArtwork,
+  Page,
   Sheet,
   SliderRow,
   TextInput,
@@ -221,19 +222,22 @@ export function EditProfileScreen() {
   }
 
   return (
-    <div className="px-4 pb-6">
+    <Page width="narrow">
       <div className="mb-4 flex items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={() => void cancelEdit()} />
-        <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Edit profile</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Edit profile</h1>
+        </div>
       </div>
 
       {imageError ? <div className="mb-4"><ErrorState message={imageError} /></div> : null}
 
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-8">
       <section className="mb-6 space-y-3">
         <h2 className="text-xs font-medium text-ink-tertiary">Images</h2>
-        <div className="overflow-hidden rounded-xl border border-line bg-glass">
+        <div className="overflow-hidden rounded-large glass">
           <div className="relative h-36 w-full sm:h-44">
-            <MediaArtwork path={bannerUri} alt="Banner preview" className="h-full w-full rounded-none border-0" />
+            <MediaArtwork path={bannerUri} alt="Banner preview" className="h-full w-full rounded-none" />
             <div className="absolute bottom-3 right-3 flex gap-2">
               <GlassButton size="sm" variant="secondary" onClick={() => bannerInputRef.current?.click()}>
                 <Icon icon={faCamera} className="h-3.5 w-3.5" />
@@ -245,13 +249,13 @@ export function EditProfileScreen() {
             </div>
           </div>
           <div className="flex items-center gap-4 p-4">
-            <div className="h-20 w-20 overflow-hidden rounded-full border border-line bg-glass">
-              <MediaArtwork path={avatarUri} alt="Avatar preview" className="h-full w-full rounded-full border-0" />
+            <div className="h-20 w-20 overflow-hidden rounded-full glass">
+              <MediaArtwork path={avatarUri} alt="Avatar preview" className="h-full w-full rounded-full" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink">Profile photo</p>
               <p className="mt-0.5 text-xs leading-relaxed text-ink-tertiary">
-                JPEG, PNG, or WebP. Avatars are cropped square. Banners accept GIF, JPEG, PNG, or WebP.
+                Avatar: JPEG, PNG, WebP. Banner: GIF, JPEG, PNG, WebP.
               </p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <GlassButton size="sm" variant="secondary" onClick={() => avatarInputRef.current?.click()}>
@@ -267,9 +271,6 @@ export function EditProfileScreen() {
             </div>
           </div>
         </div>
-        <p className="text-xs leading-relaxed text-ink-tertiary">
-          Images stay in app-private storage and are only used for your local profile. Changes apply when you save profile details.
-        </p>
         <input
           ref={avatarInputRef}
           type="file"
@@ -294,14 +295,14 @@ export function EditProfileScreen() {
         />
       </section>
 
-      <section className="mb-6 space-y-4">
+      <div className="min-w-0">
+      <section className="mb-6 space-y-4 rounded-large glass p-4 sm:p-5">
         <h2 className="text-xs font-medium text-ink-tertiary">Profile details</h2>
         <TextInput
           label="Display name"
           value={displayName}
           maxLength={40}
           placeholder="How your name appears"
-          helper="Optional. Leave empty to show your username."
           onChange={(event) => setDisplayName(event.target.value)}
         />
         <TextInput
@@ -319,14 +320,14 @@ export function EditProfileScreen() {
         </GlassButton>
       </section>
 
-      <section className="mb-6 space-y-3 rounded-xl border border-line bg-glass p-4">
+      <section className="mb-6 space-y-3 rounded-large glass p-4 sm:p-5">
         <h2 className="text-xs font-medium text-ink-tertiary">Username</h2>
         <TextInput
           label="Username"
           value={username}
           maxLength={24}
           error={usernameError}
-          helper="3 to 24 characters. Letters, numbers, dots, underscores, or hyphens."
+          helper="3 to 24 characters: letters, numbers, . _ -"
           onChange={(event) => {
             setUsername(event.target.value);
             if (usernameError) {
@@ -342,9 +343,7 @@ export function EditProfileScreen() {
         >
           Update username
         </GlassButton>
-        <p className="text-xs leading-relaxed text-ink-tertiary">
-          Your username is a local identity, not secure authentication. Changing it updates only this device.
-        </p>
+        <p className="text-xs leading-relaxed text-ink-tertiary">Local identity only. Not secure authentication.</p>
       </section>
 
       <Sheet
@@ -357,13 +356,15 @@ export function EditProfileScreen() {
             <div
               className={
                 crop.kind === "avatar"
-                  ? "relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-full border border-line bg-ink/5"
-                  : "relative aspect-[16/6] w-full overflow-hidden rounded-large border border-line bg-ink/5"
+                  ? "relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-full bg-ink/5 shadow-sm"
+                  : "relative aspect-[16/6] w-full overflow-hidden rounded-large bg-ink/5 shadow-sm"
               }
             >
               <img
                 src={crop.dataUrl}
                 alt="Selected image preview"
+                width={640}
+                height={640}
                 className="h-full w-full object-cover"
                 style={{
                   transform: `translate(${crop.offsetX * 18}%, ${crop.offsetY * 18}%) scale(${crop.zoom})`,
@@ -399,9 +400,7 @@ export function EditProfileScreen() {
                 />
               </>
             ) : (
-              <p className="text-xs leading-relaxed text-ink-tertiary">
-                Animated GIF banners are kept as-is so the animation continues to play.
-              </p>
+              <p className="text-xs text-ink-tertiary">GIF banners skip cropping.</p>
             )}
             {cropError ? <p className="text-sm text-ink" role="alert">{cropError}</p> : null}
             <div className="flex gap-2">
@@ -415,6 +414,8 @@ export function EditProfileScreen() {
           </div>
         ) : null}
       </Sheet>
-    </div>
+      </div>
+      </div>
+    </Page>
   );
 }

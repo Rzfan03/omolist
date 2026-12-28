@@ -20,7 +20,7 @@ import { createUid, fileToDataUrl, safeError, shuffleArray } from "./utils";
 
 export type Route =
   | { name: "home" }
-  | { name: "search" }
+  | { name: "search"; query?: string }
   | { name: "library" }
   | { name: "profile" }
   | { name: "wrapped" }
@@ -38,6 +38,14 @@ export type Route =
   | { name: "remotePlaylist"; id: string };
 
 export type TabName = "home" | "search" | "library" | "profile";
+export type RouteDirection = "forward" | "back" | "replace";
+
+const TAB_ORDER: Record<TabName, number> = {
+  home: 0,
+  search: 1,
+  library: 2,
+  profile: 3,
+};
 
 export interface QueueItem {
   uid: string;
@@ -115,6 +123,8 @@ interface AppState {
 
   route: Route;
   routeHistory: Route[];
+  routeDirection: RouteDirection;
+  routeKey: number;
   addToPlaylistSong: Song | null;
   toasts: ToastMessage[];
 
@@ -503,6 +513,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   route: { name: "home" },
   routeHistory: [],
+  routeDirection: "replace",
+  routeKey: 0,
   addToPlaylistSong: null,
   toasts: [],
 
@@ -633,7 +645,13 @@ export const useAppStore = create<AppState>((set, get) => ({
       displayName.trim() ? displayName.trim() : null,
       bio.trim() ? bio.trim() : null,
     );
-    set({ profile, route: { name: "home" }, routeHistory: [] });
+    set((state) => ({
+      profile,
+      route: { name: "home" },
+      routeHistory: [],
+      routeDirection: "replace",
+      routeKey: state.routeKey + 1,
+    }));
   },
 
   updateProfile: async (input) => {
@@ -670,6 +688,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       queueOpen: false,
       route: { name: "home" },
       routeHistory: [],
+      routeDirection: "replace",
+      routeKey: get().routeKey + 1,
       addToPlaylistSong: null,
       sleepTimerEndsAt: null,
       libraryRevision: get().libraryRevision + 1,
@@ -1057,15 +1077,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   deletePlaylist: async (playlistId) => {
     try {
       await bridge.libraryDeletePlaylist(playlistId);
-      set((state) => ({
-        playlists: state.playlists.filter((item) => item.id !== playlistId),
-        libraryRevision: state.libraryRevision + 1,
-        route: state.route.name === "playlist" && state.route.id === playlistId ? { name: "library" } : state.route,
-        routeHistory:
-          state.route.name === "playlist" && state.route.id === playlistId
+      set((state) => {
+        const leaving = state.route.name === "playlist" && state.route.id === playlistId;
+        return {
+          playlists: state.playlists.filter((item) => item.id !== playlistId),
+          libraryRevision: state.libraryRevision + 1,
+          route: leaving ? { name: "library" } : state.route,
+          routeHistory: leaving
             ? state.routeHistory.filter((route) => !(route.name === "playlist" && route.id === playlistId))
             : state.routeHistory,
-      }));
+          routeDirection: leaving ? "back" : state.routeDirection,
+          routeKey: leaving ? state.routeKey + 1 : state.routeKey,
+        };
+      });
       get().pushToast("Playlist deleted");
     } catch (error) {
       get().pushToast(safeError(error), "error");
@@ -1201,20 +1225,53 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   navigate: (route) => {
-    set((state) => ({ route, routeHistory: [...state.routeHistory, state.route] }));
+    set((state) => ({
+      route,
+      routeHistory: [...state.routeHistory, state.route],
+      routeDirection: "forward",
+      routeKey: state.routeKey + 1,
+    }));
   },
 
   switchTab: (route) => {
-    set({ route, routeHistory: [] });
+    set((state) => {
+      const currentTab = tabForRoute(state.route);
+      const targetTab = tabForRoute(route);
+      const samePage = state.route.name === route.name && state.routeHistory.length === 0;
+      const direction: RouteDirection =
+        samePage || TAB_ORDER[targetTab] === TAB_ORDER[currentTab]
+          ? "replace"
+          : TAB_ORDER[targetTab] > TAB_ORDER[currentTab]
+            ? "forward"
+            : "back";
+      return {
+        route,
+        routeHistory: [],
+        routeDirection: direction,
+        routeKey: state.routeKey + 1,
+      };
+    });
   },
 
   back: () => {
     set((state) => {
       if (state.routeHistory.length === 0) {
-        return { route: { name: "home" } };
+        if (state.route.name === "home") {
+          return {};
+        }
+        return {
+          route: { name: "home" },
+          routeDirection: "back",
+          routeKey: state.routeKey + 1,
+        };
       }
       const previous = state.routeHistory[state.routeHistory.length - 1];
-      return { route: previous, routeHistory: state.routeHistory.slice(0, -1) };
+      return {
+        route: previous,
+        routeHistory: state.routeHistory.slice(0, -1),
+        routeDirection: "back",
+        routeKey: state.routeKey + 1,
+      };
     });
   },
 

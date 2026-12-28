@@ -2,7 +2,7 @@
 
 import { faArrowLeft, faFileAudio, faTrash, faUpload } from "@fortawesome/free-solid-svg-icons";
 import { useRef, useState } from "react";
-import { ConfirmDialog, EmptyState, GlassButton, GlassCard, IconButton, MediaArtwork } from "@/components/ui";
+import { ConfirmDialog, EmptyState, GlassButton, GlassCard, IconButton, MediaArtwork, Page } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
 import { formatDuration } from "@/lib/utils";
@@ -59,25 +59,23 @@ export function LocalMusicScreen() {
   }
 
   return (
-    <div className="px-4 pb-6">
+    <Page width="narrow">
       <div className="mb-4 flex items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
-        <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Local music</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Local music</h1>
+        </div>
       </div>
 
-      <GlassCard strong className="mb-4 p-4">
+      <GlassCard strong className="mb-4 p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-large border border-line bg-glass text-ink">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-large glass text-ink">
             <Icon icon={faFileAudio} className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-ink">Import from this device</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-tertiary">
-              Choose one or more audio files. OMO reads ID3 title, artist, album, and embedded artwork when present,
-              and handles MP3, M4A, FLAC, WAV, and OGG depending on what the device audio engine can decode.
-            </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-ink-tertiary">
-              Files are copied into private app storage and stay on this device. Maximum 200 MB per file.
+              MP3, M4A, FLAC, WAV, and OGG when supported. Max 200 MB per file. Copied into private app storage.
             </p>
             <GlassButton
               className="mt-3"
@@ -88,9 +86,20 @@ export function LocalMusicScreen() {
               Choose audio files
             </GlassButton>
             {progress ? (
-              <p className="mt-2 truncate text-xs text-ink-secondary" role="status">
-                Importing {progress.current} of {progress.total}: {progress.name}
-              </p>
+              <div className="mt-3 space-y-1.5" role="status" aria-live="polite">
+                <div className="flex items-center justify-between gap-3 text-xs text-ink-secondary">
+                  <span>
+                    Importing {progress.current} of {progress.total}
+                  </span>
+                  <span className="min-w-0 truncate text-ink-tertiary">{progress.name}</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
+                  <div
+                    className="h-full rounded-full bg-ink transition-[width] duration-300"
+                    style={{ width: `${Math.round((progress.current / progress.total) * 100)}%` }}
+                  />
+                </div>
+              </div>
             ) : null}
           </div>
         </div>
@@ -109,23 +118,17 @@ export function LocalMusicScreen() {
       </GlassCard>
 
       {capabilities && !capabilities.equalizer ? (
-        <p className="mb-4 rounded-medium border border-line bg-glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
-          Equalizer and visualizer processing are unavailable on this device build. Local playback still works through the
-          device audio engine.
+        <p className="mb-4 rounded-medium glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
+          Equalizer and visualizer are unavailable on this device.
         </p>
       ) : (
-        <p className="mb-4 rounded-medium border border-line bg-glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
-          Equalizer, bass boost, and visualizer apply to local files. Remote streams bypass audio effects so
-          cross-origin audio is never muted.
+        <p className="mb-4 rounded-medium glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
+          Audio effects apply to local files only.
         </p>
       )}
 
       {localSongs.length === 0 ? (
-        <EmptyState
-          icon={faFileAudio}
-          title="No local tracks"
-          description="Import audio files above to play them offline from your library."
-        />
+        <EmptyState icon={faFileAudio} title="No local tracks" />
       ) : (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 px-1">
@@ -136,11 +139,11 @@ export function LocalMusicScreen() {
               Play all
             </GlassButton>
           </div>
-          <ul className="space-y-1.5">
+          <ul className="glass space-y-0.5 rounded-large p-1.5">
             {localSongs.map((song, index) => (
               <li
                 key={song.id}
-                className="flex items-center gap-1 rounded-[16px] border border-transparent pr-1 transition-colors hover:bg-ink/5"
+                className="flex items-center gap-1 rounded-[16px] pr-1 transition-colors hover:bg-ink/5"
               >
                 <button
                   type="button"
@@ -183,6 +186,6 @@ export function LocalMusicScreen() {
         onConfirm={() => void handleRemove()}
         onCancel={() => setRemoveTarget(null)}
       />
-    </div>
+    </Page>
   );
 }

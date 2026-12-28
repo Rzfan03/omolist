@@ -35,7 +35,7 @@ export function PlaylistPicker() {
   return (
     <Sheet open={Boolean(song)} onClose={close} title={song ? `Add to playlist` : "Add to playlist"}>
       {song ? (
-        <div className="mb-4 flex items-center gap-3 rounded-medium border border-line bg-glass px-3 py-2.5">
+        <div className="mb-4 flex items-center gap-3 rounded-medium glass px-3 py-2.5">
           <MediaArtwork path={song.artworkUrl} alt={song.title} className="h-10 w-10" />
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-ink">{song.title}</p>
@@ -65,11 +65,7 @@ export function PlaylistPicker() {
         </GlassButton>
       </div>
       {playlists.length === 0 ? (
-        <EmptyState
-          icon={faListUl}
-          title="No playlists yet"
-          description="Create a playlist above, then this song will be added to it."
-        />
+        <EmptyState icon={faListUl} title="No playlists yet" />
       ) : (
         <div className="space-y-1.5">
           {playlists.map((playlist) => (
@@ -83,7 +79,7 @@ export function PlaylistPicker() {
                 void addSongToPlaylist(playlist.id, song);
                 close();
               }}
-              className="flex min-h-[56px] w-full items-center gap-3 rounded-medium px-2 py-1.5 text-left transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+              className="flex min-h-[56px] w-full items-center gap-3 rounded-medium px-2 py-1.5 text-left transition-[background-color,transform] duration-150 hover:bg-ink/10 active:scale-[0.99] active:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
             >
               <MediaArtwork path={playlist.artworkUri} alt={playlist.name} className="h-10 w-10" icon={faListUl} />
               <span className="min-w-0 flex-1">

@@ -39,7 +39,9 @@ import {
   IconButton,
   LoadingState,
   MediaArtwork,
+  Page,
   Sheet,
+  Skeleton,
   TextInput,
 } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
@@ -81,9 +83,9 @@ function SortablePlaylistRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-1 rounded-[16px] border border-transparent pr-1 transition-colors hover:bg-ink/5",
+        "flex items-center gap-1 rounded-[16px] pr-1 transition-colors hover:bg-ink/5",
         isCurrent && "bg-ink/10",
-        isDragging && "glass-strong border-line shadow-2xl",
+        isDragging && "glass-strong shadow-2xl",
       )}
     >
       <button
@@ -318,29 +320,44 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
 
   if (loading) {
     return (
-      <div className="px-4">
-        <LoadingState label="Loading playlist" />
-      </div>
+      <Page width="narrow">
+        <div className="mb-4 flex items-center gap-2">
+          <IconButton icon={faArrowLeft} label="Back" onClick={back} />
+          <span className="text-sm font-semibold text-ink-secondary">Playlist</span>
+        </div>
+        <div
+          className="glass-strong mb-5 flex items-center gap-4 rounded-[28px] p-4 sm:gap-6 sm:p-6"
+          aria-hidden="true"
+        >
+          <Skeleton className="h-28 w-28 shrink-0 rounded-[18px] sm:h-36 sm:w-36" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-3 w-16" />
+            <Skeleton className="h-6 w-2/3" />
+            <Skeleton className="h-3.5 w-1/2" />
+          </div>
+        </div>
+        <LoadingState label="Loading playlist" rows={6} />
+      </Page>
     );
   }
 
   if (error || !detail) {
     return (
-      <div className="px-4">
+      <Page width="narrow">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <ErrorState
           className="mt-4"
           message={error ?? "This playlist no longer exists."}
           onRetry={() => setRevision((value) => value + 1)}
         />
-      </div>
+      </Page>
     );
   }
 
   const { playlist, songs } = detail;
 
   return (
-    <div className="px-4 pb-4">
+    <Page width="narrow">
       <div className="mb-4 flex items-center justify-between gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <div className="flex items-center gap-2">
@@ -355,20 +372,21 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
         </div>
       </div>
 
-      <div className="glass-strong mb-5 overflow-hidden rounded-[28px] p-4">
-        <div className="flex items-center gap-4">
+      <div className="glass-strong mb-5 overflow-hidden rounded-[28px] p-4 sm:p-6">
+        <div className="flex items-center gap-4 sm:gap-6">
           <MediaArtwork
             path={playlist.artworkUri}
             alt={playlist.name}
             icon={faListUl}
-            className="h-28 w-28 rounded-[18px] border border-line shadow-xl"
+            priority
+            className="h-28 w-28 shrink-0 rounded-[18px] shadow-xl sm:h-36 sm:w-36 sm:rounded-[24px] lg:h-40 lg:w-40"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium text-ink-tertiary">Playlist</p>
-            <h1 className="mt-1 line-clamp-3 text-balance text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
+            <p className="text-xs font-medium text-ink-tertiary">Playlist</p>
+            <h1 className="mt-1 line-clamp-3 text-balance text-[24px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[30px] lg:text-[34px]">
               {playlist.name}
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-ink-tertiary">
+            <p className="mt-2 text-xs leading-relaxed text-ink-tertiary sm:text-sm">
               {playlist.trackCount} {playlist.trackCount === 1 ? "track" : "tracks"} · Updated {formatDate(playlist.updatedAt)}
             </p>
           </div>
@@ -380,7 +398,7 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
       ) : null}
 
       {songs.length > 0 ? (
-        <div className="mb-4 flex gap-2">
+        <div className="mb-4 flex gap-2 sm:max-w-[360px]">
           <GlassButton className="flex-1" onClick={() => playContext(songs, 0)}>
             <Icon icon={faPlay} className="h-3.5 w-3.5" />
             Play
@@ -399,11 +417,7 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
       ) : null}
 
       {songs.length === 0 ? (
-        <EmptyState
-          icon={faListUl}
-          title="This playlist is empty"
-          description="Add songs from search, liked songs, or the menu on any track."
-        />
+        <EmptyState icon={faListUl} title="This playlist is empty" />
       ) : (
         <>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(event) => void handleDragEnd(event)}>
@@ -423,7 +437,7 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
             </SortableContext>
           </DndContext>
           <p className="mt-4 pb-2 text-center text-[11px] leading-relaxed text-ink-tertiary">
-            Drag the handle to reorder tracks. Order is saved to this device.
+            Drag to reorder. Saved to this device.
           </p>
         </>
       )}
@@ -463,11 +477,6 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
               }}
             />
           </div>
-          {coverChanged ? (
-            <p className="text-xs leading-relaxed text-ink-tertiary">
-              A new cover is saved when you save this playlist. Replacing a cover removes the old one.
-            </p>
-          ) : null}
           <TextInput
             label="Name"
             value={name}
@@ -498,12 +507,12 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
       <ConfirmDialog
         open={deleteOpen}
         title="Delete playlist?"
-        message={`"${playlist.name}" and its track list will be removed from this device. The songs stay in your library and history.`}
+        message={`"${playlist.name}" will be removed from this device. Songs stay in your library and history.`}
         confirmLabel="Delete playlist"
         loading={deleting}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteOpen(false)}
       />
-    </div>
+    </Page>
   );
 }

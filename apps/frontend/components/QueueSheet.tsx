@@ -26,9 +26,11 @@ import {
   faTrash,
   faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
+import gsap from "gsap";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { EmptyState, IconButton, MediaArtwork, Sheet } from "@/components/ui";
 import { Icon } from "@/lib/icons";
+import { useIsomorphicLayoutEffect, useMotionReduced } from "@/lib/motion";
 import { useAppStore, type QueueItem } from "@/lib/store";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -36,14 +38,17 @@ function SortableQueueRow({
   item,
   onPlay,
   onRemove,
+  reducedMotion,
 }: {
   item: QueueItem;
   onPlay: () => void;
   onRemove: () => void;
+  reducedMotion: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.uid,
   });
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const [swipeX, setSwipeX] = useState(0);
   const swipeRef = useRef(0);
   const startRef = useRef<{ x: number; y: number } | null>(null);
@@ -112,6 +117,25 @@ function SortableQueueRow({
     }
   }
 
+  useIsomorphicLayoutEffect(() => {
+    const element = contentRef.current;
+    if (!element) {
+      return;
+    }
+    if (reducedMotion) {
+      gsap.set(element, { clearProps: "opacity,transform" });
+      return;
+    }
+    const tween = gsap.fromTo(
+      element,
+      { opacity: 0, y: 10 },
+      { opacity: 1, y: 0, duration: 0.32, ease: "power2.out", clearProps: "opacity,transform" },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [reducedMotion]);
+
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -133,55 +157,56 @@ function SortableQueueRow({
       </div>
       <div
         className={cn(
-          "relative flex items-center gap-0.5 pr-1 transition-colors",
-          swipeX === 0 && "transition-transform duration-200",
+          "relative transition-transform duration-200",
           isDragging ? "bg-transparent" : "hover:bg-ink/5",
         )}
         style={{ transform: `translate3d(${swipeX}px, 0, 0)` }}
       >
-        <button
-          type="button"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={finishSwipe}
-          onPointerCancel={finishSwipe}
-          onClick={() => {
-            if (suppressClickRef.current) {
-              return;
-            }
-            onPlay();
-          }}
-          className="flex min-h-[58px] min-w-0 flex-1 touch-pan-y items-center gap-3 rounded-[16px] px-1.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
-          aria-label={`Play ${item.song.title} by ${item.song.artist}`}
-        >
-          <MediaArtwork path={item.song.artworkUrl} alt={item.song.title} className="h-11 w-11 rounded-[10px]" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-ink">{item.song.title}</span>
-            <span className="mt-0.5 block truncate text-xs text-ink-secondary">
-              {item.song.artist}
-              <span className="text-ink-tertiary"> · {formatDuration(item.song.durationMs)}</span>
+        <div ref={contentRef} className="flex items-center gap-0.5 pr-1">
+          <button
+            type="button"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={finishSwipe}
+            onPointerCancel={finishSwipe}
+            onClick={() => {
+              if (suppressClickRef.current) {
+                return;
+              }
+              onPlay();
+            }}
+            className="flex min-h-[58px] min-w-0 flex-1 touch-pan-y items-center gap-3 rounded-[16px] px-1.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+            aria-label={`Play ${item.song.title} by ${item.song.artist}`}
+          >
+            <MediaArtwork path={item.song.artworkUrl} alt={item.song.title} className="h-11 w-11 rounded-[10px]" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink">{item.song.title}</span>
+              <span className="mt-0.5 block truncate text-xs text-ink-secondary">
+                {item.song.artist}
+                <span className="text-ink-tertiary"> · {formatDuration(item.song.durationMs)}</span>
+              </span>
             </span>
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-label={`Remove ${item.song.title} from queue`}
-          title="Remove from queue"
-          onClick={onRemove}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
-        >
-          <Icon icon={faTrash} className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          aria-label={`Drag to reorder ${item.song.title}`}
-          title="Drag to reorder"
-          className="flex h-11 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
-        >
-          <Icon icon={faGripVertical} className="h-4 w-4" />
-        </button>
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${item.song.title} from queue`}
+            title="Remove from queue"
+            onClick={onRemove}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          >
+            <Icon icon={faTrash} className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag to reorder ${item.song.title}`}
+            title="Drag to reorder"
+            className="flex h-11 w-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/10 hover:text-ink active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          >
+            <Icon icon={faGripVertical} className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </li>
   );
@@ -199,7 +224,7 @@ export function QueueSheet() {
   const playQueueIndex = useAppStore((state) => state.playQueueIndex);
   const clearQueue = useAppStore((state) => state.clearQueue);
   const shuffleQueue = useAppStore((state) => state.shuffleQueue);
-  const reducedMotion = useAppStore((state) => state.settings.reducedMotion);
+  const reducedMotion = useMotionReduced();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const currentItem =
@@ -225,8 +250,17 @@ export function QueueSheet() {
       if (!container || !list || !target) {
         return;
       }
-      const top = list.offsetTop + target.offsetTop - container.clientHeight / 2 + target.offsetHeight / 2;
-      container.scrollTo({ top: Math.max(0, top), behavior: reducedMotion ? "auto" : "smooth" });
+      const top = Math.max(0, list.offsetTop + target.offsetTop - container.clientHeight / 2 + target.offsetHeight / 2);
+      if (reducedMotion) {
+        container.scrollTop = top;
+        return;
+      }
+      gsap.to(container, {
+        scrollTop: top,
+        duration: 0.55,
+        ease: "power3.out",
+        overwrite: "auto",
+      });
     }, 180);
     return () => window.clearTimeout(timer);
   }, [open, currentUid, reducedMotion]);
@@ -279,11 +313,7 @@ export function QueueSheet() {
         </div>
 
         {queue.length === 0 ? (
-          <EmptyState
-            icon={faListUl}
-            title="Your queue is empty"
-            description="Play an album, playlist, or song to start building the queue."
-          />
+          <EmptyState icon={faListUl} title="Your queue is empty" />
         ) : (
           <>
             {currentItem ? (
@@ -307,7 +337,7 @@ export function QueueSheet() {
                     onClick={togglePlay}
                     aria-label={playing ? "Pause current track" : "Play current track"}
                     title={playing ? "Pause" : "Play"}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-glass text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                    className="glass-button flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                   >
                     <Icon icon={playing ? faPause : faPlay} className="h-4 w-4" />
                   </button>
@@ -323,9 +353,7 @@ export function QueueSheet() {
                 </span>
               </div>
               {upcoming.length === 0 ? (
-                <p className="glass rounded-[18px] px-4 py-3.5 text-sm leading-relaxed text-ink-secondary">
-                  Nothing up next. Add songs to the queue from any track menu.
-                </p>
+                <p className="glass rounded-[18px] px-4 py-3.5 text-sm text-ink-secondary">Nothing up next</p>
               ) : (
                 <>
                   <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -335,6 +363,7 @@ export function QueueSheet() {
                           <SortableQueueRow
                             key={item.uid}
                             item={item}
+                            reducedMotion={reducedMotion}
                             onPlay={() => playQueueIndex(upcomingStart + index)}
                             onRemove={() => removeFromQueue(item.uid)}
                           />
@@ -343,7 +372,7 @@ export function QueueSheet() {
                     </SortableContext>
                   </DndContext>
                   <p className="mt-4 text-center text-[11px] leading-relaxed text-ink-tertiary">
-                    Drag the handle to reorder. Swipe a track left or tap the trash icon to remove it.
+                    Drag to reorder. Swipe left or use trash to remove.
                   </p>
                 </>
               )}

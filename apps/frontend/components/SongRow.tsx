@@ -57,7 +57,7 @@ export function SongRow({
         <button
           type="button"
           onClick={() => (onPlay ? onPlay() : playSong(song))}
-          className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-medium px-1.5 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 rounded-medium px-1.5 py-1 text-left transition-colors active:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
           aria-label={`Play ${song.title} by ${song.artist}`}
         >
           {typeof index === "number" ? (
@@ -82,10 +82,11 @@ export function SongRow({
         <button
           type="button"
           aria-label={liked ? `Remove ${song.title} from Liked Songs` : `Like ${song.title}`}
+          aria-pressed={liked}
           title={liked ? "Unlike" : "Like"}
           onClick={() => void toggleLike(song)}
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 active:scale-95 hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
             liked ? "text-ink" : "text-ink-secondary hover:text-ink",
           )}
         >
@@ -96,7 +97,7 @@ export function SongRow({
           aria-label={`More actions for ${song.title}`}
           title="More"
           onClick={() => setMenuOpen(true)}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-[color,background-color,transform] duration-150 active:scale-95 hover:bg-ink/10 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
         >
           <Icon icon={faEllipsisVertical} className="h-4 w-4" />
         </button>

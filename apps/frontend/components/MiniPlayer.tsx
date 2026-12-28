@@ -1,9 +1,12 @@
 "use client";
 
-import { faForwardStep, faPause, faPlay, faSpinner } from "@fortawesome/free-solid-svg-icons";
+import { faForwardStep, faPause, faPlay } from "@fortawesome/free-solid-svg-icons";
+import gsap from "gsap";
+import { useEffect, useRef } from "react";
 import { Icon } from "@/lib/icons";
+import { motionIsReduced } from "@/lib/motion";
 import { selectCurrentSong, useAppStore } from "@/lib/store";
-import { MediaArtwork } from "@/components/ui";
+import { LoadingDots, MediaArtwork } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export function MiniPlayer() {
@@ -21,6 +24,40 @@ export function MiniPlayer() {
     }
     return state.currentIndex < state.queue.length - 1;
   });
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const metaRef = useRef<HTMLButtonElement | null>(null);
+  const songId = song?.id ?? null;
+  const hasSong = Boolean(song);
+
+  useEffect(() => {
+    const element = rootRef.current;
+    if (!element || !hasSong || motionIsReduced()) {
+      return;
+    }
+    const tween = gsap.fromTo(
+      element,
+      { y: 24, opacity: 0, scale: 0.97 },
+      { y: 0, opacity: 1, scale: 1, duration: 0.42, ease: "power3.out", clearProps: "opacity,transform" },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [hasSong]);
+
+  useEffect(() => {
+    const element = metaRef.current;
+    if (!element || !songId || motionIsReduced()) {
+      return;
+    }
+    const tween = gsap.fromTo(
+      element,
+      { x: 8, opacity: 0.55 },
+      { x: 0, opacity: 1, duration: 0.32, ease: "power2.out", clearProps: "opacity,transform" },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [songId]);
 
   if (!song) {
     return null;
@@ -28,15 +65,23 @@ export function MiniPlayer() {
   const progress = durationMs > 0 ? Math.min(100, Math.max(0, (positionMs / durationMs) * 100)) : 0;
 
   return (
-    <div className="px-3 pb-2">
-      <div className="glass-strong relative mx-auto flex max-w-[416px] items-center gap-1.5 overflow-hidden rounded-[22px] p-2">
+    <div ref={rootRef} className="w-full">
+      <div
+        data-mini-surface
+        className="glass-strong relative flex items-center gap-1.5 overflow-hidden rounded-[22px] p-2"
+      >
         <button
+          ref={metaRef}
           type="button"
           onClick={() => setPlayerOpen(true)}
           className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 rounded-medium text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
           aria-label={`Open player for ${song.title}`}
         >
-          <MediaArtwork path={song.artworkUrl} alt={song.title} className="h-11 w-11 rounded-medium" />
+          <MediaArtwork
+            path={song.artworkUrl}
+            alt={song.title}
+            className={cn("h-11 w-11 rounded-medium", playing && "omo-playing-art")}
+          />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-semibold text-ink">{song.title}</span>
             <span className="block truncate text-xs text-ink-secondary">{song.artist}</span>
@@ -45,11 +90,16 @@ export function MiniPlayer() {
         <button
           type="button"
           onClick={togglePlay}
-          aria-label={playing ? "Pause" : "Play"}
-          title={playing ? "Pause" : "Play"}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+          aria-label={loading ? "Loading track" : playing ? "Pause" : "Play"}
+          title={loading ? "Loading track" : playing ? "Pause" : "Play"}
+          aria-busy={loading || undefined}
+          className="omo-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
         >
-          <Icon icon={loading ? faSpinner : playing ? faPause : faPlay} className={cn("h-4 w-4", loading && "animate-spin")} />
+          {loading ? (
+            <LoadingDots className="text-ink" />
+          ) : (
+            <Icon icon={playing ? faPause : faPlay} className="h-4 w-4" />
+          )}
         </button>
         <button
           type="button"

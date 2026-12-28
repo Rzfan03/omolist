@@ -3,7 +3,7 @@
 import { faArrowLeft, faCircleInfo, faMusic, faShieldHalved } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { OmoMark } from "@/components/OmoMark";
-import { GlassCard, IconButton } from "@/components/ui";
+import { GlassCard, IconButton, Page, Skeleton } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
@@ -51,13 +51,15 @@ export function AboutScreen() {
   }, []);
 
   return (
-    <div className="px-4 pb-8">
-      <div className="mb-4 flex items-center gap-2">
+    <Page width="narrow">
+      <div className="mb-5 flex items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
-        <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">About OMO</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink sm:text-2xl">About OMO</h1>
+        </div>
       </div>
 
-      <GlassCard strong className="mb-4 flex flex-col items-center px-5 py-7 text-center">
+      <GlassCard strong className="mb-4 flex flex-col items-center px-5 py-7 text-center sm:py-9">
         <OmoMark className="h-16 w-16" />
         <p className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-ink">OMO</p>
         <p className="mt-1 text-sm text-ink-secondary">Local-first music player</p>
@@ -68,30 +70,25 @@ export function AboutScreen() {
         ) : error ? (
           <p className="mt-3 text-xs text-ink-tertiary">{error}</p>
         ) : (
-          <p className="mt-3 text-xs text-ink-tertiary">Reading app details</p>
+          <Skeleton className="mt-4 h-3 w-44" />
         )}
         {profile ? <p className="mt-1 text-xs text-ink-tertiary">Signed in locally as @{profile.username}</p> : null}
       </GlassCard>
 
-      <GlassCard className="mb-4 p-4">
+      <div className="grid gap-4 lg:grid-cols-2">
+      <GlassCard className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <Icon icon={faMusic} className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary" />
           <div className="space-y-1.5 text-xs leading-relaxed text-ink-secondary">
             <p className="text-sm font-medium text-ink">What OMO does</p>
-            <p>
-              OMO plays public YouTube Music catalog through unauthenticated InnerTube requests and fetches lyrics from
-              LRCLIB. Your profile, library, queue, and listening history live in a local SQLite database.
-            </p>
-            <p>
-              OMO is not affiliated with YouTube, Google, or LRCLIB. No account login, DRM bypass, paywall access, or
-              region restriction circumvention is provided. Streams may expire or become unavailable.
-            </p>
+            <p>Public YouTube Music catalog via unauthenticated InnerTube. Lyrics from LRCLIB. Local library and history in SQLite.</p>
+            <p>Not affiliated with YouTube, Google, or LRCLIB. No login, DRM, paywall, or region bypass.</p>
           </div>
         </div>
       </GlassCard>
 
       {capabilities ? (
-        <GlassCard className="mb-4 p-4">
+        <GlassCard className="p-4 sm:p-5">
           <div className="flex items-start gap-3">
             <Icon icon={faCircleInfo} className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary" />
             <div className="min-w-0 flex-1 space-y-1.5 text-xs leading-relaxed text-ink-secondary">
@@ -123,30 +120,26 @@ export function AboutScreen() {
         </GlassCard>
       ) : null}
 
-      <GlassCard className="mb-4 p-4">
+      <GlassCard className="p-4 sm:p-5 lg:col-span-2">
         <div className="flex items-start gap-3">
           <Icon icon={faShieldHalved} className="mt-0.5 h-4 w-4 shrink-0 text-ink-secondary" />
           <div className="space-y-1.5 text-xs leading-relaxed text-ink-secondary">
             <p className="text-sm font-medium text-ink">License and open source</p>
-            <p>
-              OMO is free software distributed under the GNU General Public License v3.0. The source is available in the
-              project repository, and the full license text ships with the repository.
-            </p>
+            <p>GNU General Public License v3.0. Full license text ships with the repository.</p>
             <ul className="space-y-1 text-ink-tertiary">
               {DEPENDENCIES.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
-            <p className="text-ink-tertiary">
-              Complete dependency license texts are listed in THIRD_PARTY_LICENSES in the repository.
-            </p>
+            <p className="text-ink-tertiary">Dependency license texts: THIRD_PARTY_LICENSES.</p>
           </div>
         </div>
       </GlassCard>
+      </div>
 
-      <p className="px-2 text-center text-[11px] leading-relaxed text-ink-tertiary">
-        Local profiles are not secure authentication and do not encrypt data at rest.
+      <p className="mt-5 px-2 text-center text-[11px] leading-relaxed text-ink-tertiary">
+        Local profiles are not secure authentication. Data is not encrypted at rest.
       </p>
-    </div>
+    </Page>
   );
 }

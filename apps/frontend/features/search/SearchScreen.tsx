@@ -11,7 +11,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { EmptyState, ErrorState, GlassList, LoadingState, MediaArtwork, ScreenHeader, SegmentedTabs } from "@/components/ui";
+import { EmptyState, ErrorState, GlassList, LoadingState, MediaArtwork, Page, ScreenHeader, SegmentedTabs } from "@/components/ui";
 import { SongRow } from "@/components/SongRow";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
@@ -42,7 +42,7 @@ const FILTER_LABELS: Record<SearchFilter, string> = {
   playlists: "playlists",
 };
 
-export function SearchScreen() {
+export function SearchScreen({ initialQuery = "" }: { initialQuery?: string }) {
   const navigate = useAppStore((state) => state.navigate);
   const playContext = useAppStore((state) => state.playContext);
   const searchHistory = useAppStore((state) => state.searchHistory);
@@ -50,15 +50,23 @@ export function SearchScreen() {
   const removeSearchHistory = useAppStore((state) => state.removeSearchHistory);
   const clearSearchHistory = useAppStore((state) => state.clearSearchHistory);
 
-  const [query, setQuery] = useState("");
-  const [submittedQuery, setSubmittedQuery] = useState("");
+  const seededQuery = initialQuery.trim();
+  const [query, setQuery] = useState(seededQuery);
+  const [submittedQuery, setSubmittedQuery] = useState(seededQuery.length >= 2 ? seededQuery : "");
   const [filter, setFilter] = useState<SearchFilter>("all");
   const [items, setItems] = useState<CatalogItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(seededQuery.length >= 2);
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const requestRef = useRef(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const trimmed = initialQuery.trim();
+    if (trimmed.length >= 2) {
+      void addSearchHistory(trimmed);
+    }
+  }, [initialQuery, addSearchHistory]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -135,7 +143,7 @@ export function SearchScreen() {
   const activeQuery = query.trim().length >= 2;
 
   return (
-    <div className="px-4 pb-4">
+    <Page width="narrow">
       <ScreenHeader title="Search" />
 
       <form onSubmit={handleSubmit} className="relative mb-4">
@@ -197,7 +205,7 @@ export function SearchScreen() {
 
       {!activeQuery ? (
         <div className="space-y-6">
-          <section aria-label="Browse by category" className="grid grid-cols-2 gap-3">
+          <section aria-label="Browse by category" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {CATEGORY_TILES.map((tile) => (
               <button
                 key={tile.value}
@@ -207,12 +215,18 @@ export function SearchScreen() {
                   inputRef.current?.focus();
                 }}
                 className={cn(
-                  "glass relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-large p-4 text-left transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50",
-                  filter === tile.value && "ring-2 ring-ink/40",
+                  "group relative flex min-h-[104px] flex-col justify-between overflow-hidden rounded-large p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50 sm:min-h-[120px]",
+                  filter === tile.value ? "glass-active" : "glass omo-lift",
                 )}
+                aria-pressed={filter === tile.value}
               >
                 <span className="text-[15px] font-semibold text-ink">{tile.label}</span>
-                <Icon icon={tile.icon} className="h-8 w-8 self-end text-ink/25" />
+                <span className="flex items-end justify-end text-ink-secondary" aria-hidden="true">
+                  <Icon
+                    icon={tile.icon}
+                    className="h-8 w-8 opacity-55 transition-transform duration-200 group-hover:scale-110 group-hover:opacity-80 group-active:scale-95"
+                  />
+                </span>
               </button>
             ))}
           </section>
@@ -227,15 +241,15 @@ export function SearchScreen() {
                 <button
                   type="button"
                   onClick={() => void clearSearchHistory()}
-                  className="min-h-[44px] rounded-full px-2 text-xs font-medium text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                  className="min-h-[44px] rounded-full px-3 text-xs font-medium text-ink-secondary transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                 >
                   Clear all
                 </button>
               ) : null}
             </div>
             {searchHistory.length === 0 ? (
-              <p className="glass rounded-large px-4 py-3.5 text-sm leading-relaxed text-ink-secondary">
-                No recent searches yet. Type at least two characters to search the public YouTube Music catalog.
+              <p className="glass rounded-large px-4 py-3.5 text-sm text-ink-secondary">
+                No recent searches
               </p>
             ) : (
               <GlassList>
@@ -246,7 +260,7 @@ export function SearchScreen() {
                       onClick={() => runSearch(entry.query)}
                       className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-medium px-2 text-left text-sm text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                     >
-                      <Icon icon={faMagnifyingGlass} className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" />
+                      <Icon icon={faMagnifyingGlass} className="h-4 w-4 shrink-0 text-ink-secondary" />
                       <span className="truncate">{entry.query}</span>
                     </button>
                     <button
@@ -265,18 +279,18 @@ export function SearchScreen() {
           </section>
         </div>
       ) : loading ? (
-        <LoadingState label="Searching" />
+        <LoadingState label="Searching" rows={5} />
       ) : error ? (
         <ErrorState message={error} onRetry={() => setRevision((value) => value + 1)} />
       ) : items.length === 0 && submittedQuery ? (
         <EmptyState
           icon={faMagnifyingGlass}
           title="No results"
-          description={`Nothing matched "${submittedQuery}" in this filter. Try a different spelling or filter.`}
+          description={`No matches for "${submittedQuery}".`}
         />
       ) : !submittedQuery ? (
         <p className="glass rounded-large px-4 py-3.5 text-sm leading-relaxed text-ink-secondary" role="status">
-          Searching for "{query.trim()}".
+          Searching for {`"${query.trim()}"`}.
         </p>
       ) : (
         <div className="space-y-6 pb-2">
@@ -333,6 +347,6 @@ export function SearchScreen() {
           ) : null}
         </div>
       )}
-    </div>
+    </Page>
   );
 }

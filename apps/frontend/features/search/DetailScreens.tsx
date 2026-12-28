@@ -12,13 +12,17 @@ import {
   IconButton,
   LoadingState,
   MediaArtwork,
+  Page,
   SectionHeader,
+  Skeleton,
 } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
 import type { AlbumDetail, ArtistDetail, RemotePlaylistDetail } from "@/lib/types";
-import { safeError } from "@/lib/utils";
+import { cn, safeError } from "@/lib/utils";
+
+const DETAIL_RAIL = "omo-scroll omo-rail flex gap-3 overflow-x-auto pb-2";
 
 function DetailHeader({
   title,
@@ -40,22 +44,24 @@ function DetailHeader({
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <span className="text-sm font-semibold text-ink-secondary">{kind}</span>
       </div>
-      <div className="glass-strong overflow-hidden rounded-[28px] p-4">
-        <div className="flex items-center gap-4">
+      <div className="glass-strong overflow-hidden rounded-[28px] p-4 sm:p-6">
+        <div className="flex items-center gap-4 sm:gap-6">
           <MediaArtwork
             path={artworkUrl}
             alt={title}
-            className={
-              round
-                ? "h-28 w-28 rounded-full border border-line shadow-xl"
-                : "h-28 w-28 rounded-[18px] border border-line shadow-xl"
-            }
+            priority
+            className={cn(
+              "h-28 w-28 shrink-0 shadow-xl sm:h-36 sm:w-36 lg:h-40 lg:w-40",
+              round ? "rounded-full" : "rounded-[18px] sm:rounded-[24px]",
+            )}
           />
           <div className="min-w-0 flex-1">
-            <h1 className="line-clamp-3 text-balance text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
+            <h1 className="line-clamp-3 text-balance text-[24px] font-bold leading-[1.08] tracking-[-0.03em] text-ink sm:text-[30px] lg:text-[34px]">
               {title}
             </h1>
-            {subtitle ? <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-secondary">{subtitle}</p> : null}
+            {subtitle ? (
+              <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-secondary sm:text-sm">{subtitle}</p>
+            ) : null}
           </div>
         </div>
       </div>
@@ -63,9 +69,49 @@ function DetailHeader({
   );
 }
 
-function BackOnly() {
+function DetailLoading({ label, kind }: { label: string; kind: string }) {
   const back = useAppStore((state) => state.back);
-  return <IconButton icon={faArrowLeft} label="Back" onClick={back} />;
+  return (
+    <Page width="narrow">
+      <div className="mb-3 flex items-center gap-2">
+        <IconButton icon={faArrowLeft} label="Back" onClick={back} />
+        <span className="text-sm font-semibold text-ink-secondary">{kind}</span>
+      </div>
+      <div
+        className="glass-strong mb-5 flex items-center gap-4 rounded-[28px] p-4 sm:gap-6 sm:p-6"
+        aria-hidden="true"
+      >
+        <Skeleton className="h-28 w-28 shrink-0 rounded-[18px] sm:h-36 sm:w-36 sm:rounded-[24px]" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <Skeleton className="h-6 w-2/3" />
+          <Skeleton className="h-3.5 w-1/2" />
+          <Skeleton className="h-3.5 w-1/3" />
+        </div>
+      </div>
+      <LoadingState label={label} rows={6} />
+    </Page>
+  );
+}
+
+function DetailError({
+  message,
+  onRetry,
+  kind,
+}: {
+  message: string;
+  onRetry: () => void;
+  kind: string;
+}) {
+  const back = useAppStore((state) => state.back);
+  return (
+    <Page width="narrow">
+      <div className="mb-3 flex items-center gap-2">
+        <IconButton icon={faArrowLeft} label="Back" onClick={back} />
+        <span className="text-sm font-semibold text-ink-secondary">{kind}</span>
+      </div>
+      <ErrorState message={message} onRetry={onRetry} />
+    </Page>
+  );
 }
 
 export function AlbumScreen({ id }: { id: string }) {
@@ -93,39 +139,27 @@ export function AlbumScreen({ id }: { id: string }) {
   }, [id, revision]);
 
   if (error) {
-    return (
-      <div className="px-4">
-        <BackOnly />
-        <ErrorState className="mt-4" message={error} onRetry={() => setRevision((v) => v + 1)} />
-      </div>
-    );
+    return <DetailError message={error} onRetry={() => setRevision((v) => v + 1)} kind="Album" />;
   }
   if (!data) {
-    return (
-      <div className="px-4">
-        <LoadingState label="Loading album" />
-      </div>
-    );
+    return <DetailLoading label="Loading album" kind="Album" />;
   }
 
   const subtitle = [data.album.artistName, data.album.year, `${data.album.trackCount} tracks`]
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="px-4 pb-4">
+    <Page width="narrow">
       <DetailHeader title={data.album.title} subtitle={subtitle} artworkUrl={data.album.artworkUrl} kind="Album" />
       {data.description ? <p className="mb-4 text-sm leading-relaxed text-ink-secondary">{data.description}</p> : null}
       {data.songs.length > 0 ? (
-        <GlassButton className="mb-4 w-full" onClick={() => playContext(data.songs, 0)}>
+        <GlassButton className="mb-4 w-full sm:w-auto sm:min-w-[180px]" onClick={() => playContext(data.songs, 0)}>
           <Icon icon={faPlay} className="h-3.5 w-3.5" />
           Play album
         </GlassButton>
       ) : null}
       {data.songs.length === 0 ? (
-        <EmptyState
-          title="No playable tracks"
-          description="Tracks in this album are not available from the music provider."
-        />
+        <EmptyState title="No playable tracks" />
       ) : (
         <GlassList className="px-1 py-1">
           {data.songs.map((song, index) => (
@@ -136,7 +170,7 @@ export function AlbumScreen({ id }: { id: string }) {
       {data.otherVersions.length > 0 ? (
         <section className="mt-7">
           <SectionHeader title="Other versions" />
-          <div className="omo-scroll -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+          <div className={DETAIL_RAIL}>
             {data.otherVersions.map((album) => (
               <CatalogCard
                 key={album.id}
@@ -144,13 +178,14 @@ export function AlbumScreen({ id }: { id: string }) {
                 subtitle={album.artistName}
                 artworkUrl={album.artworkUrl}
                 kind="album"
+                className="w-[144px] sm:w-[160px]"
                 onClick={() => navigate({ name: "album", id: album.id })}
               />
             ))}
           </div>
         </section>
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -179,23 +214,14 @@ export function ArtistScreen({ id }: { id: string }) {
   }, [id, revision]);
 
   if (error) {
-    return (
-      <div className="px-4">
-        <BackOnly />
-        <ErrorState className="mt-4" message={error} onRetry={() => setRevision((v) => v + 1)} />
-      </div>
-    );
+    return <DetailError message={error} onRetry={() => setRevision((v) => v + 1)} kind="Artist" />;
   }
   if (!data) {
-    return (
-      <div className="px-4">
-        <LoadingState label="Loading artist" />
-      </div>
-    );
+    return <DetailLoading label="Loading artist" kind="Artist" />;
   }
 
   return (
-    <div className="px-4 pb-4">
+    <Page width="narrow">
       <DetailHeader
         title={data.artist.name}
         subtitle={data.artist.description || "Artist"}
@@ -228,7 +254,7 @@ export function ArtistScreen({ id }: { id: string }) {
       {data.albums.length > 0 ? (
         <section className="mb-6">
           <SectionHeader title="Albums" />
-          <div className="omo-scroll -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+          <div className={DETAIL_RAIL}>
             {data.albums.map((album) => (
               <CatalogCard
                 key={album.id}
@@ -236,6 +262,7 @@ export function ArtistScreen({ id }: { id: string }) {
                 subtitle={album.year ? String(album.year) : album.artistName}
                 artworkUrl={album.artworkUrl}
                 kind="album"
+                className="w-[144px] sm:w-[160px]"
                 onClick={() => navigate({ name: "album", id: album.id })}
               />
             ))}
@@ -245,7 +272,7 @@ export function ArtistScreen({ id }: { id: string }) {
       {data.singles.length > 0 ? (
         <section className="mb-6">
           <SectionHeader title="Singles" />
-          <div className="omo-scroll -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+          <div className={DETAIL_RAIL}>
             {data.singles.map((album) => (
               <CatalogCard
                 key={album.id}
@@ -253,6 +280,7 @@ export function ArtistScreen({ id }: { id: string }) {
                 subtitle={album.year ? String(album.year) : album.artistName}
                 artworkUrl={album.artworkUrl}
                 kind="album"
+                className="w-[144px] sm:w-[160px]"
                 onClick={() => navigate({ name: "album", id: album.id })}
               />
             ))}
@@ -262,7 +290,7 @@ export function ArtistScreen({ id }: { id: string }) {
       {data.playlists.length > 0 ? (
         <section className="mb-6">
           <SectionHeader title="Playlists" />
-          <div className="omo-scroll -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+          <div className={DETAIL_RAIL}>
             {data.playlists.map((playlist) => (
               <CatalogCard
                 key={playlist.id}
@@ -270,13 +298,14 @@ export function ArtistScreen({ id }: { id: string }) {
                 subtitle={playlist.author}
                 artworkUrl={playlist.artworkUrl}
                 kind="playlist"
+                className="w-[144px] sm:w-[160px]"
                 onClick={() => navigate({ name: "remotePlaylist", id: playlist.id })}
               />
             ))}
           </div>
         </section>
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -304,41 +333,29 @@ export function RemotePlaylistScreen({ id }: { id: string }) {
   }, [id, revision]);
 
   if (error) {
-    return (
-      <div className="px-4">
-        <BackOnly />
-        <ErrorState className="mt-4" message={error} onRetry={() => setRevision((v) => v + 1)} />
-      </div>
-    );
+    return <DetailError message={error} onRetry={() => setRevision((v) => v + 1)} kind="Playlist" />;
   }
   if (!data) {
-    return (
-      <div className="px-4">
-        <LoadingState label="Loading playlist" />
-      </div>
-    );
+    return <DetailLoading label="Loading playlist" kind="Playlist" />;
   }
 
   const subtitle = [data.playlist.author, data.playlist.trackCount ? `${data.playlist.trackCount} tracks` : null]
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="px-4 pb-4">
+    <Page width="narrow">
       <DetailHeader title={data.playlist.name} subtitle={subtitle} artworkUrl={data.playlist.artworkUrl} kind="Playlist" />
       {data.playlist.description ? (
         <p className="mb-4 text-sm leading-relaxed text-ink-secondary">{data.playlist.description}</p>
       ) : null}
       {data.songs.length > 0 ? (
-        <GlassButton className="mb-4 w-full" onClick={() => playContext(data.songs, 0)}>
+        <GlassButton className="mb-4 w-full sm:w-auto sm:min-w-[180px]" onClick={() => playContext(data.songs, 0)}>
           <Icon icon={faPlay} className="h-3.5 w-3.5" />
           Play playlist
         </GlassButton>
       ) : null}
       {data.songs.length === 0 ? (
-        <EmptyState
-          title="No playable tracks"
-          description="Tracks in this playlist are not available from the music provider."
-        />
+        <EmptyState title="No playable tracks" />
       ) : (
         <GlassList className="px-1 py-1">
           {data.songs.map((song, index) => (
@@ -351,6 +368,6 @@ export function RemotePlaylistScreen({ id }: { id: string }) {
           ))}
         </GlassList>
       )}
-    </div>
+    </Page>
   );
 }

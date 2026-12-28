@@ -1,6 +1,6 @@
 # OMO
 
-OMO is a local-first Android music player with a monochrome glassmorphism interface. It keeps your profile, playlists, liked songs, listening history, and preferences on the device, and uses YouTube Music for catalog search, browsing, and audio streams.
+OMO is a local-first Android music player with a full glassmorphism interface and cover-driven ambient color. It keeps your profile, playlists, liked songs, listening history, and preferences on the device, and uses YouTube Music for catalog search, browsing, and audio streams.
 
 ## Features
 

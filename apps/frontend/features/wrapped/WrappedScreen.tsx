@@ -2,23 +2,24 @@
 
 import {
   faArrowLeft,
+  faChartSimple,
   faChevronLeft,
   faChevronRight,
   faDownload,
   faShareNodes,
-  faSpinner,
 } from "@fortawesome/free-solid-svg-icons";
 import { toPng } from "html-to-image";
+import gsap from "gsap";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MediaArtwork } from "@/components/ui";
+import { EmptyState, ErrorState, GlassButton, IconButton, MediaArtwork, Page, Skeleton } from "@/components/ui";
 import { OmoMark } from "@/components/OmoMark";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
+import { useIsomorphicLayoutEffect, useMotionReduced } from "@/lib/motion";
 import { useAppStore } from "@/lib/store";
 import type { WrappedStats, WrappedTheme } from "@/lib/types";
 import {
   cn,
-  formatDuration,
   formatHours,
   formatLongDuration,
   safeError,
@@ -112,7 +113,7 @@ function PageShell({
       <div className="mt-4 flex items-center gap-2 pt-3" style={{ borderTop: `1px solid ${theme.border}` }}>
         <OmoMark className="h-4 w-4" />
         <span className="text-[10px] font-medium" style={{ color: theme.secondary }}>
-          OMO · Local music, monochrome
+          OMO · Local music
         </span>
       </div>
     </div>
@@ -145,7 +146,7 @@ function WrappedPage({
           </p>
           <h2 className="mt-3 text-4xl font-semibold leading-[1.05] tracking-[-0.03em]">Your listening, in eight frames.</h2>
           <p className="mt-3 text-sm leading-relaxed" style={{ color: theme.secondary }}>
-            Built only from plays recorded on this device. No estimates, no imported trends.
+            Plays recorded on this device only.
           </p>
           <div className="mt-8 grid grid-cols-2 gap-2.5">
             <div className="rounded-large p-3.5" style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}>
@@ -170,9 +171,6 @@ function WrappedPage({
     return (
       <PageShell theme={theme} index={page} pageRef={pageRef}>
         <h2 className="text-2xl font-semibold tracking-[-0.02em]">Top songs</h2>
-        <p className="mt-1 text-xs" style={{ color: theme.secondary }}>
-          Ranked by play count in this period
-        </p>
         <ol className="mt-4 flex flex-1 flex-col gap-2">
           {stats.topSongs.slice(0, 6).map((song, index) => (
             <li
@@ -246,7 +244,7 @@ function WrappedPage({
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <p className="text-sm font-medium">Album data is limited</p>
             <p className="mt-1 max-w-[26ch] text-xs leading-relaxed" style={{ color: theme.secondary }}>
-              Tracks played in this period did not include album names, so this page stays honest instead of guessing.
+              Album names were not provided for these plays.
             </p>
           </div>
         ) : (
@@ -318,9 +316,6 @@ function WrappedPage({
     return (
       <PageShell theme={theme} index={page} pageRef={pageRef}>
         <h2 className="text-2xl font-semibold tracking-[-0.02em]">Listening rhythm</h2>
-        <p className="mt-1 text-xs" style={{ color: theme.secondary }}>
-          When your plays happen on this device
-        </p>
         <div className="mt-5 flex flex-1 flex-col justify-center">
           <div className="flex h-32 items-end justify-between gap-2">
             {stats.weekdayActivity.map((day) => (
@@ -381,13 +376,13 @@ function WrappedPage({
       <PageShell theme={theme} index={page} pageRef={pageRef}>
         <h2 className="text-2xl font-semibold tracking-[-0.02em]">Then and now</h2>
         <p className="mt-1 text-xs" style={{ color: theme.secondary }}>
-          Compared with the previous period of equal length
+          Previous equal period
         </p>
         {!hasDelta ? (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <p className="text-sm font-medium">No previous period to compare</p>
             <p className="mt-1.5 max-w-[28ch] text-xs leading-relaxed" style={{ color: theme.secondary }}>
-              There were no recorded plays in the preceding period, so OMO does not invent a percentage change.
+              No plays were recorded in the previous period.
             </p>
             <div
               className="mt-5 w-full rounded-large p-3.5"
@@ -465,16 +460,12 @@ function WrappedPage({
               {personality.description}
             </p>
           </div>
-          <p className="mt-4 text-xs leading-relaxed" style={{ color: theme.secondary }}>
-            Personality is computed from real listening patterns and only appears once there are enough plays.
-          </p>
         </div>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <p className="text-sm font-medium">Personality is still locked</p>
           <p className="mt-1.5 max-w-[28ch] text-xs leading-relaxed" style={{ color: theme.secondary }}>
-            OMO needs at least 5 recorded plays in this period before assigning a listening personality. Keep listening
-            and check back after your next session.
+            Needs at least 5 recorded plays in this period.
           </p>
           <div
             className="mt-5 w-full rounded-large p-3.5"
@@ -517,9 +508,37 @@ export function WrappedScreen() {
 
   const exportRefs = useRef<Array<HTMLDivElement | null>>([]);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const pageStageRef = useRef<HTMLDivElement | null>(null);
+  const previousPageRef = useRef(0);
+  const reducedMotion = useMotionReduced();
 
   const theme: WrappedTheme = settings.wrappedTheme;
   const palette = useMemo(() => pageTheme(theme), [theme]);
+
+  useIsomorphicLayoutEffect(() => {
+    const element = pageStageRef.current;
+    const previous = previousPageRef.current;
+    previousPageRef.current = page;
+    if (!element || reducedMotion || previous === page) {
+      return;
+    }
+    const direction = page > previous ? 1 : -1;
+    const tween = gsap.fromTo(
+      element,
+      { x: direction * 48, opacity: 0, scale: 0.985 },
+      {
+        x: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.42,
+        ease: "power3.out",
+        clearProps: "opacity,transform",
+      },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [page, reducedMotion]);
 
   useEffect(() => {
     let cancelled = false;
@@ -657,35 +676,30 @@ export function WrappedScreen() {
       if (err instanceof Error && err.name === "AbortError") {
         return;
       }
-      pushToast("The share sheet is not available on this device. Use the exported image files instead.", "error");
+      pushToast("Sharing is unavailable. Use the saved image files.", "error");
     }
   }
 
+  const showPages = Boolean(stats && hasData && !loading && !error);
+  const showAside = loading || showPages;
+
   return (
-    <div className="px-4 pb-8">
-      <div className="mb-4 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={back}
-          aria-label="Back"
-          title="Back"
-          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-glass text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-        >
-          <Icon icon={faArrowLeft} className="h-[18px] w-[18px]" />
-        </button>
+    <Page width="wide">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">OMO Wrapped</h1>
-          <p className="text-xs text-ink-tertiary">Real listening history, eight pages</p>
+          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-ink sm:text-2xl">OMO Wrapped</h1>
+          <p className="text-xs text-ink-tertiary">Built only from plays recorded on this device</p>
         </div>
-        <div className="flex rounded-full border border-line bg-glass p-0.5" role="group" aria-label="Wrapped theme">
+        <div className="glass-button flex rounded-full p-0.5" role="group" aria-label="Wrapped theme">
           {(["ink", "paper"] as WrappedTheme[]).map((option) => (
             <button
               key={option}
               type="button"
               onClick={() => updateSettings({ wrappedTheme: option })}
               className={cn(
-                "min-h-[40px] rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-                theme === option ? "bg-ink text-bg" : "text-ink-secondary hover:text-ink",
+                "min-h-[44px] rounded-full px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
+                theme === option ? "glass-active text-ink" : "text-ink-secondary hover:text-ink",
               )}
               aria-pressed={theme === option}
             >
@@ -695,17 +709,15 @@ export function WrappedScreen() {
         </div>
       </div>
 
-      <div className="omo-scroll mb-3 flex gap-2 overflow-x-auto pb-1">
+      <div className="omo-scroll mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Wrapped period">
         {RANGE_OPTIONS.map((option) => (
           <button
             key={option.value}
             type="button"
             onClick={() => setRange(option.value)}
             className={cn(
-              "min-h-[44px] shrink-0 rounded-full border px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-              range === option.value
-                ? "border-transparent bg-ink text-bg"
-                : "border-line bg-glass text-ink hover:bg-ink/10",
+              "omo-press min-h-[44px] shrink-0 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
+              range === option.value ? "glass-active text-ink" : "glass-button text-ink",
             )}
             aria-pressed={range === option.value}
           >
@@ -715,7 +727,7 @@ export function WrappedScreen() {
       </div>
 
       {range === "custom" ? (
-        <div className="mb-4 grid grid-cols-2 gap-3">
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1.5 text-xs text-ink-secondary">
             <span className="block font-medium">Start date</span>
             <input
@@ -723,7 +735,7 @@ export function WrappedScreen() {
               value={customStart}
               max={customEnd}
               onChange={(event) => setCustomStart(event.target.value)}
-              className="min-h-[48px] w-full rounded-medium border border-line bg-glass px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
+              className="min-h-[48px] w-full rounded-medium glass px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
             />
           </label>
           <label className="space-y-1.5 text-xs text-ink-secondary">
@@ -733,61 +745,85 @@ export function WrappedScreen() {
               value={customEnd}
               min={customStart}
               onChange={(event) => setCustomEnd(event.target.value)}
-              className="min-h-[48px] w-full rounded-medium border border-line bg-glass px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
+              className="min-h-[48px] w-full rounded-medium glass px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
             />
           </label>
         </div>
       ) : null}
 
-      {loading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-ink-secondary" role="status">
-          <Icon icon={faSpinner} className="h-4 w-4 animate-spin" />
-          Building your Wrapped
-        </div>
-      ) : error ? (
-        <div className="glass rounded-xl px-5 py-6 text-center">
-          <p className="text-sm leading-relaxed text-ink-secondary">{error}</p>
-          <button
-            type="button"
-            onClick={() => setRevision((value) => value + 1)}
-            className="mt-3 inline-flex min-h-[44px] items-center rounded-full border border-line bg-glass px-4 text-sm text-ink hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-          >
-            Try again
-          </button>
-        </div>
-      ) : !stats || !hasData ? (
-        <div className="glass flex flex-col items-center rounded-xl px-6 py-10 text-center">
-          <OmoMark className="h-12 w-12 opacity-60" />
-          <h2 className="mt-4 text-base font-semibold text-ink">No plays in this period</h2>
-          <p className="mt-1.5 max-w-[34ch] text-sm leading-relaxed text-ink-secondary">
-            OMO Wrapped only uses listening history recorded on this device. Nothing is fabricated. Play a few tracks,
-            then check this range again.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="mx-auto w-full max-w-[400px]">
-            <div className="relative aspect-[9/15] w-full overflow-hidden rounded-xl border border-line bg-bg shadow-2xl">
-              <WrappedPage
-                stats={stats}
-                rangeLabel={rangeLabel}
-                page={page}
-                theme={palette}
-                playlistsCount={playlistsCount}
+      <div
+        className={cn(
+          "lg:grid lg:items-start lg:gap-8",
+          showAside && "lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]",
+        )}
+      >
+        <div className="min-w-0">
+          {loading ? (
+            <div className="mx-auto w-full max-w-[400px]" role="status" aria-live="polite" aria-busy="true">
+              <span className="sr-only">Building your Wrapped</span>
+              <Skeleton className="aspect-[9/15] w-full rounded-[22px]" />
+              <div className="mt-4 flex items-center justify-between gap-2" aria-hidden="true">
+                <Skeleton className="h-11 w-11 rounded-full" />
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-11 w-11 rounded-full" />
+              </div>
+              <div className="mt-2 flex gap-1.5" aria-hidden="true">
+                {Array.from({ length: PAGE_COUNT }).map((_, index) => (
+                  <Skeleton key={index} className="h-11 w-11 shrink-0 rounded-full" />
+                ))}
+              </div>
+            </div>
+          ) : error ? (
+            <div className="mx-auto w-full max-w-[520px]">
+              <ErrorState message={error} onRetry={() => setRevision((value) => value + 1)} />
+            </div>
+          ) : !stats || !hasData ? (
+            <div className="mx-auto w-full max-w-[520px]">
+              <EmptyState
+                icon={faChartSimple}
+                title="No plays in this period"
+                description="Play a few tracks to build this range."
               />
             </div>
+          ) : (
+            <div className="mx-auto w-full max-w-[400px]">
+              <div className="relative aspect-[9/15] w-full overflow-hidden rounded-[22px] bg-bg shadow-2xl">
+                <div ref={pageStageRef} className="h-full w-full">
+                  <WrappedPage
+                    stats={stats}
+                    rangeLabel={rangeLabel}
+                    page={page}
+                    theme={palette}
+                    playlistsCount={playlistsCount}
+                  />
+                </div>
+              </div>
 
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => goToPage(page - 1)}
-                disabled={page === 0}
-                aria-label="Previous Wrapped page"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-glass text-ink transition-colors hover:bg-ink/10 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-              >
-                <Icon icon={faChevronLeft} className="h-4 w-4" />
-              </button>
-              <div className="flex flex-1 items-center justify-center gap-1.5">
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => goToPage(page - 1)}
+                  disabled={page === 0}
+                  aria-label="Previous Wrapped page"
+                  className="glass-button omo-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                >
+                  <Icon icon={faChevronLeft} className="h-4 w-4" />
+                </button>
+                <span className="text-xs font-medium tabular-nums text-ink-secondary" aria-live="polite">
+                  Page {page + 1} of {PAGE_COUNT}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => goToPage(page + 1)}
+                  disabled={page === PAGE_COUNT - 1}
+                  aria-label="Next Wrapped page"
+                  className="glass-button omo-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+                >
+                  <Icon icon={faChevronRight} className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="omo-scroll mt-2 flex gap-1.5 overflow-x-auto pb-1">
                 {Array.from({ length: PAGE_COUNT }).map((_, index) => (
                   <button
                     key={index}
@@ -796,117 +832,123 @@ export function WrappedScreen() {
                     aria-label={`Go to page ${index + 1}`}
                     aria-current={index === page ? "page" : undefined}
                     className={cn(
-                      "h-2 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-                      index === page ? "w-6 bg-ink" : "w-2 bg-ink/25",
+                      "omo-press h-11 w-11 shrink-0 rounded-full text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
+                      index === page ? "glass-active text-ink" : "glass-button text-ink-secondary hover:text-ink",
                     )}
-                  />
+                  >
+                    {index + 1}
+                  </button>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => goToPage(page + 1)}
-                disabled={page === PAGE_COUNT - 1}
-                aria-label="Next Wrapped page"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-glass text-ink transition-colors hover:bg-ink/10 disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-              >
-                <Icon icon={faChevronRight} className="h-4 w-4" />
-              </button>
             </div>
+          )}
+        </div>
 
-            <div className="mt-4 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => void exportImages()}
-                disabled={exporting}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-ink px-5 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-              >
-                <Icon icon={exporting ? faSpinner : faDownload} className={cn("h-4 w-4", exporting && "animate-spin")} />
-                {exporting ? "Rendering pages" : "Export all 8 pages as images"}
-              </button>
-              {shareSupported && exportedBlobs.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => void shareImages()}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-line bg-glass px-5 text-sm font-medium text-ink transition-colors hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-                >
-                  <Icon icon={faShareNodes} className="h-3.5 w-3.5" />
-                  Share images
-                </button>
-              ) : null}
-              {savedPaths.length > 0 ? (
-                <p className="px-2 text-center text-[11px] leading-relaxed text-ink-tertiary">
-                  Saved {savedPaths.length} images to this device and to OMO app storage. OMO branding is included on every page.
-                </p>
-              ) : (
-                <p className="px-2 text-center text-[11px] leading-relaxed text-ink-tertiary">
-                  Export renders each page at 1080 × 1800 PNG. Images are saved on this device and shared through the
-                  platform share sheet when available.
-                </p>
-              )}
-              {stats.weekRecaps.length > 0 || stats.monthRecaps.length > 0 ? (
-                <div className="glass mt-4 rounded-xl p-4">
-                  <h3 className="text-sm font-semibold text-ink">Recap history</h3>
-                  <div className="mt-3 grid grid-cols-2 gap-3">
-                    <div>
-                      <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent weeks</p>
-                      <ul className="space-y-1.5">
-                        {stats.weekRecaps.slice(0, 4).map((item) => (
-                          <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
-                            <span className="block font-medium text-ink">{item.label}</span>
-                            {item.playCount} plays · {formatLongDuration(item.listeningMs)}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div>
-                      <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent months</p>
-                      <ul className="space-y-1.5">
-                        {stats.monthRecaps.slice(0, 4).map((item) => (
-                          <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
-                            <span className="block font-medium text-ink">{item.label}</span>
-                            {item.playCount} plays · {formatLongDuration(item.listeningMs)}
-                          </li>
-                        ))}
-                      </ul>
+        {showAside ? (
+          <aside className="glass-strong mt-6 rounded-[24px] p-4 sm:p-5 lg:sticky lg:top-2 lg:mt-0">
+            {loading ? (
+              <div className="space-y-4" aria-hidden="true">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-11 w-full rounded-full" />
+                <Skeleton className="h-11 w-full rounded-full" />
+                <Skeleton className="h-24 w-full rounded-[18px]" />
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div>
+                  <p className="text-sm font-semibold text-ink">Export</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-ink-tertiary">
+                    1080 × 1800 PNG per page. Saved on this device.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  <GlassButton className="w-full" variant="primary" onClick={() => void exportImages()} loading={exporting}>
+                    {exporting ? null : <Icon icon={faDownload} className="h-4 w-4" />}
+                    {exporting ? "Rendering pages" : "Export all 8 pages"}
+                  </GlassButton>
+                  {shareSupported && exportedBlobs.length > 0 ? (
+                    <GlassButton className="w-full" variant="secondary" onClick={() => void shareImages()}>
+                      <Icon icon={faShareNodes} className="h-3.5 w-3.5" />
+                      Share images
+                    </GlassButton>
+                  ) : null}
+                </div>
+
+                {savedPaths.length > 0 ? (
+                  <p className="rounded-medium glass px-3 py-2.5 text-center text-[11px] leading-relaxed text-ink-secondary">
+                    Saved {savedPaths.length} images with OMO branding.
+                  </p>
+                ) : null}
+
+                {stats && (stats.weekRecaps.length > 0 || stats.monthRecaps.length > 0) ? (
+                  <div className="glass rounded-[18px] p-4">
+                    <h2 className="text-sm font-semibold text-ink">Recap history</h2>
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent weeks</p>
+                        <ul className="space-y-1.5">
+                          {stats.weekRecaps.slice(0, 4).map((item) => (
+                            <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
+                              <span className="block font-medium text-ink">{item.label}</span>
+                              {item.playCount} plays · {formatLongDuration(item.listeningMs)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent months</p>
+                        <ul className="space-y-1.5">
+                          {stats.monthRecaps.slice(0, 4).map((item) => (
+                            <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
+                              <span className="block font-medium text-ink">{item.label}</span>
+                              {item.playCount} plays · {formatLongDuration(item.listeningMs)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          <div
-            ref={stageRef}
-            aria-hidden="true"
-            style={{
-              position: "fixed",
-              left: "-2000px",
-              top: 0,
-              width: 360,
-              pointerEvents: "none",
-              opacity: 0.01,
-            }}
-          >
-            {Array.from({ length: PAGE_COUNT }).map((_, index) => (
-              <div
-                key={index}
-                ref={(element) => {
-                  exportRefs.current[index] = element;
-                }}
-                style={{ width: 360, height: 600, marginBottom: 12 }}
-              >
-                <WrappedPage
-                  stats={stats}
-                  rangeLabel={rangeLabel}
-                  page={index}
-                  theme={palette}
-                  playlistsCount={playlistsCount}
-                />
+                ) : null}
               </div>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+            )}
+          </aside>
+        ) : null}
+      </div>
+
+      {showPages && stats ? (
+        <div
+          ref={stageRef}
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: "-2000px",
+            top: 0,
+            width: 360,
+            pointerEvents: "none",
+            opacity: 0.01,
+          }}
+        >
+          {Array.from({ length: PAGE_COUNT }).map((_, index) => (
+            <div
+              key={index}
+              ref={(element) => {
+                exportRefs.current[index] = element;
+              }}
+              style={{ width: 360, height: 600, marginBottom: 12 }}
+            >
+              <WrappedPage
+                stats={stats}
+                rangeLabel={rangeLabel}
+                page={index}
+                theme={palette}
+                playlistsCount={playlistsCount}
+              />
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Page>
   );
 }

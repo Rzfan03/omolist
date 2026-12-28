@@ -14,7 +14,8 @@ import {
   GlassButton,
   GlassCard,
   IconButton,
-  LoadingState,
+  LoadingDots,
+  Page,
 } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
@@ -118,33 +119,31 @@ export function BackupScreen() {
   }
 
   return (
-    <div className="px-4 pb-8">
-      <div className="mb-4 flex items-center gap-2">
+    <Page width="narrow">
+      <div className="mb-5 flex items-center gap-2">
         <IconButton icon={faArrowLeft} label="Back" onClick={back} />
         <div>
-          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink">Backup and restore</h1>
-          <p className="text-xs text-ink-tertiary">Versioned JSON, validated before restore</p>
+          <h1 className="text-xl font-semibold tracking-[-0.01em] text-ink sm:text-2xl">Backup and restore</h1>
         </div>
       </div>
 
-      <GlassCard strong className="mb-4 p-4">
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+      <GlassCard strong className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-large border border-line bg-glass text-ink">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-large glass text-ink">
             <Icon icon={faDownload} className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-ink">Export a backup</h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-tertiary">
-              Includes your local profile, avatar and banner images, playlists with track order, liked songs, listening
-              history, settings, queue, and search history. Imported audio files themselves are not included because
-              they stay in local storage.
+              Profile, images, playlists, likes, history, settings, queue, and search history. Imported audio files are not included.
             </p>
             <GlassButton className="mt-3" loading={exporting} onClick={() => void handleExport()}>
               <Icon icon={faFileArrowUp} className="h-3.5 w-3.5" />
               Export backup file
             </GlassButton>
             {exportSummary ? (
-              <div className="mt-3 rounded-medium border border-line bg-glass px-3 py-2.5 text-xs leading-relaxed text-ink-secondary">
+              <div className="mt-3 rounded-medium glass px-3 py-2.5 text-xs leading-relaxed text-ink-secondary">
                 <p className="font-medium text-ink">Backup created · Schema v1</p>
                 <p>Exported {formatDateTime(exportSummary.exportedAt)}</p>
                 <p className="mt-1 break-all text-ink-tertiary">Copy stored at {exportSummary.savedPath}</p>
@@ -155,18 +154,22 @@ export function BackupScreen() {
         </div>
       </GlassCard>
 
-      <GlassCard className="mb-4 p-4">
+      <GlassCard className="p-4 sm:p-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-large border border-line bg-glass text-ink">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-large glass text-ink">
             <Icon icon={faRotateLeft} className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-ink">Restore from backup</h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-tertiary">
-              Choose an OMO backup JSON file. OMO checks the schema version and structure first, then asks for
-              confirmation before replacing local data.
+              Schema and structure are validated before confirmation.
             </p>
-            <GlassButton variant="secondary" className="mt-3" loading={reading} onClick={() => fileInputRef.current?.click()}>
+            <GlassButton
+              variant="secondary"
+              className="mt-3"
+              disabled={reading}
+              onClick={() => fileInputRef.current?.click()}
+            >
               Choose backup file
             </GlassButton>
             <input
@@ -180,25 +183,30 @@ export function BackupScreen() {
                 void handleFile(file);
               }}
             />
-            {reading ? <div className="mt-3"><LoadingState label="Checking backup" /></div> : null}
+            {reading ? (
+              <p className="mt-3 flex items-center gap-2 text-xs text-ink-secondary" role="status">
+                <LoadingDots />
+                Checking backup
+              </p>
+            ) : null}
             {inspectError ? <div className="mt-3"><ErrorState message={inspectError} /></div> : null}
             {pendingImport ? (
-              <div className="mt-3 rounded-medium border border-line bg-glass px-3 py-2.5 text-xs leading-relaxed text-ink-secondary">
+              <div className="mt-3 rounded-medium glass px-3 py-2.5 text-xs leading-relaxed text-ink-secondary">
                 <p className="font-medium text-ink">Backup is valid</p>
                 <p>Schema version {pendingImport.info.schemaVersion}</p>
                 <p>Exported {formatDateTime(pendingImport.info.exportedAt)}</p>
-                <p className="mt-1 text-ink-tertiary">Confirm below to replace local data with this backup.</p>
+                <p className="mt-1 text-ink-tertiary">Confirm below to replace local data.</p>
               </div>
             ) : null}
             {importError ? <p className="mt-2 text-sm text-ink" role="alert">{importError}</p> : null}
           </div>
         </div>
       </GlassCard>
+      </div>
 
-      <p className="flex items-start gap-2 rounded-medium border border-line bg-glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
+      <p className="flex items-start gap-2 rounded-medium glass px-3 py-2.5 text-[11px] leading-relaxed text-ink-tertiary">
         <Icon icon={faCircleInfo} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Backups contain your profile and listening history in plain JSON. Store them somewhere you trust. Restoring
-        overwrites the current profile, library, history, settings, and queue on this device.
+        Backups are plain JSON. Store them somewhere you trust. Restoring overwrites local data.
       </p>
 
       <ConfirmDialog
@@ -210,6 +218,6 @@ export function BackupScreen() {
         onConfirm={() => void handleConfirmImport()}
         onCancel={() => setPendingImport(null)}
       />
-    </div>
+    </Page>
   );
 }

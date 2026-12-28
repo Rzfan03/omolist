@@ -1,80 +1,108 @@
 # OMO Project Progress
 
-Last updated: 2026-12-27 (UI audit and redesign pass, CI Robolectric mitigation pending verification)
+Last updated: 2026-12-28 (design, relayout, motion, and copy pass implemented in working tree; awaiting user design approval before commit, push, and CI)
 
 ## Overall progress
 
-- Phases 0 to 7: implemented (architecture, design system, data, provider, features, app shell).
-- Feature expansion scope saved in `docs/DESIGN.md` and `UPDATE.md`.
-- UI audit started in `DESIGN_AUDIT.md`; first redesign pass applied across screens.
-- Tests and CI: debug APK builds in GitHub Actions, Robolectric unit tests blocked by Maven Central HTTP 429, lint status not yet verified.
-- Signed release: pending green CI and release keystore setup.
+- Stack on `main`: Tauri 2 shell, Rust backend with SQLite, Next.js 16 static-export frontend (React 19, TypeScript, Tailwind CSS 4, GSAP, Font Awesome).
+- Product surface implemented in code: local profile and media, Home, Search and detail pages, Library, Playlists, Local music, History, full and mini player, queue, lyrics, audio effects, OMO Wrapped, Settings, Backup and restore, Storage, About.
+- Current uncommitted pass: full glass layout relayout across screens, cover-driven ambient background, GSAP motion and reduced-motion handling, copy purge, bug fixes for Search tabs, Home search field, Full player scroll title, Full player minimize transition, and the Profile redesign.
+- Verification: latest completed CI on `a10816d` passed Rust and the Android debug APK, passed frontend typecheck, and failed frontend lint on one unescaped quote in `SearchScreen.tsx`. The current working tree has no CI result and has not been built locally.
+- Release: not tagged; release signing secrets not configured.
 
 ## Current phase
 
-UI audit and redesign according to `docs/DESIGN.md`, plus CI stabilization. Expansion features beyond the redesign directive (synchronized animated lyrics, OMO Wrapped UI, local music, audio effects, backup and restore) remain pending.
+Awaiting user approval of the app design and copy before committing, pushing, and running GitHub Actions. After approval: commit, push, run CI, fix real failures, then run device/runtime verification and release setup.
+
+## Page sequence (step by step)
+
+1. Open the app: when no local profile exists, the login screen appears.
+2. Home.
+3. Search.
+4. Library.
+5. Profile.
+6. Wrapped, Settings, Storage, Backup, About, and their subpages (playlist, album, artist, local music, history, audio effects) open from tab bar and action rows.
 
 ## Completed work
 
-- Phase 0: discovery and audit. Empty workspace, GitHub CLI authenticated as Rzfan03, Metrolist v11.0.0 reference cloned.
-- Phase 1: repository scaffolding, Gradle multi-module setup (21 modules), GPL-3.0 license, version catalog.
-- Phase 2: domain models, repository interfaces, username validation.
-- Phase 3: Room database with 10 entities, DAOs, migration 1 to 2; DataStore preferences; managed profile image store with magic-byte validation; repositories for profile, library, and remote catalog caching.
-- Phase 4: YouTube Music provider module (Innertube client renamed from Metrolist, stream resolution).
-- Phase 5: monochrome glass design system and reusable components.
-- Phase 6: feature modules: auth, home, search plus detail screens, library, playlist detail, profile and edit profile, settings, player and queue.
-- Phase 7: app module wiring, application image loader with GIF support, AppContainer, navigation shell, splash, launcher icon, manifest permissions and playback service.
-- Phase 8: unit, UI, and migration test suites added; AGENTS.md, README.md, THIRD_PARTY_LICENSES, design and provider docs written.
-- UI audit: `DESIGN_AUDIT.md` created with rules, screen inventory, and per-screen findings.
-- Redesign pass:
-  - Removed decorative gradients from `AuthScreen` and `GlassBannerPlaceholder`.
-  - Removed ad-hoc wordmark letter spacing from `AuthScreen`.
-  - Replaced Material3 `TextButton` controls in the player error card, queue sheet, and playlist detail with `GlassButton`.
-  - Replaced queue Up/Down reorder buttons with drag handles and drag-and-drop wired to `PlaybackManager.moveInQueue`, which updates the Media3 playlist.
-  - Replaced playlist song Up/Down sheet actions with drag handles wired to `LibraryRepository.reorderPlaylist`.
-  - Added stable drag item keys, stable queue keys for duplicates, drag index tracking, and queue scroll-to-current on open.
-  - Added Library error state handling in contract, view model, and screen; fixed history fallback playing the wrong track; removed unused import.
-  - Raised Library sort chip touch targets to 44dp.
-  - Added playlist detail retry handling.
-  - Aligned padding and spacer values shared with `OmoSpacing` tokens across feature and design-system UI.
+### Stack and backend
+
+- Tauri 2 + Rust rewrite with SQLite database, migrations, validation, transactions, and commands for profile, settings, library, playlists, search history, queue, providers, lyrics, local music, backup/restore, Wrapped, storage, and playback capabilities.
+- YouTube Music provider using public unauthenticated InnerTube endpoints; LRCLIB lyrics provider and local cache; RGB lyrics support.
+- Backup export, inspect, and import with schema version validation, overwrite confirmation flow, and rollback-safe restore.
+- Rust test blocks cover database, playback, providers, services, and repositories.
+
+### Frontend features
+
+- Auth: username-only local profile with validation, error state, and non-secure notice.
+- Home: "Listen Now" header with greeting, direct search input to Search, hero card, customizable shelves (Recently played, Continue listening, Quick picks, Recommended songs, albums, artists, Recently added), per-shelf loading/empty/error states, and drag-to-reorder of sections in the customize sheet.
+- Search: debounced queries, category tiles, segmented filter tabs, recent searches, prefilled query route, pagination, album/artist/remote playlist detail pages.
+- Library: Liked, Playlists, Local, History tabs; create playlist sheet; recent plays rail; clear history confirmation; playlist detail with artwork editing, drag reorder, add/remove tracks, delete confirmation.
+- Local music: multi-file import, metadata and embedded artwork, private storage copy, per-file removal, format and size limits, audio effect capability notices.
+- Player: WebView `<audio>` playback, full player with 3D cover/lyrics flip, queue sheet with dnd-kit sorting and swipe remove, mini player, seek, speed, sleep timer, repeat, shuffle, like, add to playlist.
+- Lyrics: LRC and word-level parsing, LRCLIB fetch/cache, animated line emphasis and auto-scroll, tap to seek, reduced-motion and intensity/opacity/font/position preferences.
+- Profile: local profile with avatar, GIF/static banner, display name, bio, username change with validation, showcase shelves, Wrapped summary link, reset confirmation.
+- OMO Wrapped: honest range selection, top songs, artists, albums, rhythm, period comparison, personality gate, theme toggle, PNG export, share where supported.
+- Settings: grouped Appearance, Playback, Audio effects, Storage, Backup, About; dark/light/system theme; blur toggle and radius; reduced transparency; reduced motion; dynamic artwork background; capability labels where engine support is absent.
+- Storage: storage summary and cache clearing with confirmation.
+- Backup: export, inspect, restore with schema validation and overwrite confirmation.
+
+### Design, motion, and copy pass (uncommitted)
+
+- Full glass tokens tuned for dark and light themes in `apps/frontend/app/globals.css`; opaque fallbacks for reduced transparency; `vh` fallbacks before every `dvh` declaration for WebKitGTK.
+- Ambient background (`components/AmbientBackground.tsx`, `lib/ambient.ts`): 48px artwork sampling, palette cache, muted fallback palette, four GSAP drifting orbs, 1.25s palette crossfade, theme veils, static colors for reduced motion, hidden under reduced transparency or disabled setting.
+- Shell relayout (`components/OmoApp.tsx`): full-viewport stage, desktop 280px sidebar with primary nav and mini player, mobile bottom dock outside the scroll area, directional pane transitions with inert outgoing panes, reduced-motion snap, splash and auth redesign, keyboard shortcuts, visibility queue persistence.
+- Shared UI (`components/ui.tsx`): responsive `Page`, glass panels/buttons/lists, optional `EmptyState.description`, GSAP sheet/dialog/toast motion, measured nav indicator, direct-active glass segmented tabs fixing the disappearing selected label.
+- Full player: responsive two-column desktop layout, collapsed-title scroll behavior with spacer, close/minimize animation toward the visible mini player (`data-mini-surface`), immediate reduced-motion path, capability notices removed.
+- Home: search field added; copy trimmed; section order in the customize sheet is now drag-to-reorder.
+- Profile: centered stacked card replaced per product owner direction with an X/Instagram-style header: full-width rounded banner, overlapping avatar bottom-left, icon-only Edit profile button right, left-aligned display name, handle, and bio, compact top-track pill, inline stats row, slim separate Wrapped row, and showcase plus actions columns from `lg`.
+- Copy purge across Auth, Home, Search, Library, Local music, Playlist detail, Profile, Edit profile, History, Wrapped, detail screens, Queue, Playlist picker, Lyrics, Settings, About, Audio effects, Backup, Storage, splash, and sidebar. Kept validation, confirmations, honesty and capability facts, license notices.
+- Local Inter variable font fallback wired through `next/font/local`, system SF Pro preferred, license file under `apps/frontend/app/fonts/`.
+- Frontend tests present for LRC parsing and ambient fallback/sampling; run in CI.
+
+### Docs updated in this pass
+
+- `docs/DESIGN.md`: tokens, font stack, ambient background, motion rules, profile layout and copy rules updated to match the working tree.
+- `docs/superpowers/plans/2026-12-28-relayout-full-motion.md`: updated status, layout, motion, copy, and verification plan.
 
 ## Remaining tasks
 
-- Verify current redesign pass compiles, passes tests and lint in GitHub Actions.
-- Fix any compile or lint errors reported by the next CI run.
-- Implement synchronized animated lyrics per `docs/DESIGN.md` (LRC parsing, Media3 position sync, active line highlight, auto-scroll, tap-to-seek, reduced motion, caching).
-- Add remaining mandatory queue interactions (swipe-to-remove, shuffle queue, queue persistence).
-- Implement remaining expansion scope from `docs/DESIGN.md` and `UPDATE.md` (OMO Wrapped UI, local music, audio experience, backup and restore, storage management, Settings sections).
-- Create `FEATURE_AUDIT.md` and `FEATURE_MATRIX.md`.
-- Run Android CI workflow until green.
-- Generate release keystore, configure GitHub secrets, push tag v1.0.0, run Android Release workflow, verify signed APK, checksum, and release assets.
+- User approval of the design and copy pass.
+- Commit and push the working tree, then run `Android CI` and `Android Debug APK`; fix any reported typecheck, lint, test, build, or export failure.
+- Runtime click-through and visual verification on a real Tauri window/device in dark and light themes at 360, 430, 768, 1024, and 1440 widths. Antislop R-35 cannot pass before this evidence exists.
+- Implement and verify the minimal native Android adapter for background audio, MediaSession, lock-screen controls, share, and storage pickers. Until then those capabilities are reported as unavailable.
+- Verify real provider search, playback, lyrics, backup/restore, local import, Wrapped export, and storage actions against a live runtime.
+- Align legacy wording in root `README.md`, `AGENTS.md`, and `UPDATE.md` that still describes the previous Kotlin/Compose implementation, if the user wants those docs rewritten.
+- Configure release keystore secrets and tag a release only after CI is green.
 
 ## Known issues and blockers
 
-- Android CI run 52103501794 (commit 6caae97): debug APK built, but all Robolectric tests failed with HTTP 429 fetching `android-all-instrumented-14-robolectric-10818077-i7.jar` from `repo1.maven.org`. Lint outcome is not verified.
-- Mitigation applied on `main` pending verification: CI workflow downloads the Robolectric runtime jar with retries from `repo.maven.apache.org` (falling back to `repo1.maven.org`) into a cached directory, and root `build.gradle.kts` passes `robolectric.dependency.dir` to test tasks through `ROBOLECTRIC_DEPENDENCY_DIR`.
-- Android Debug APK workflow run 52103501821 (commit 6caae97) succeeded.
-- Synchronized lyrics are not implemented yet. The provider has an Innertube lyrics endpoint helper, but no app-facing lyrics repository, parser, cache, or player UI exists.
-- Queue swipe-to-remove, shuffle queue, and queue persistence are not implemented yet.
-- OMO Wrapped exists only as an untracked pure `WrappedCalculator` draft; it is not wired into navigation or UI.
-- Release keystore and GitHub secrets are not configured. Tag v1.0.0 not pushed.
-- Profile reference screenshot was not supplied; profile layout follows the PRD description.
-- NewPipeExtractor artifact was unavailable, so stream resolution uses direct format URLs from the YouTube clients.
+- No CI result for the current working tree; local builds and tests are prohibited by project policy. All current checks are manual code inspection and read-only grep.
+- Antislop R-35 (run, click-through, console check) is blocked by the CI-only build policy and unavailable runtime preview; do not claim PASS without recorded runtime evidence.
+- `native/android` is empty; background playback, media notification, lock-screen controls, and native media session are not implemented.
+- Root `README.md`, `AGENTS.md`, and `UPDATE.md` still contain legacy Kotlin/Compose architecture text from before the Tauri rewrite.
+- Remote playback depends on public YouTube Music endpoints; protected, login-only, age-gated, DRM, or regional streams surface errors instead of bypassing restrictions.
+- Audio effects and crossfade apply only to local data-URL playback in the WebView audio engine; remote streams bypass them.
+- Profile image behavior follows the Tauri adapter and local storage limits; verify magic-byte validation and orphan cleanup on runtime.
+- Release signing secrets, tag, and signed release artifact remain unconfigured.
 
 ## Latest commit
 
-`6caae97` Fix app compile errors: serialization dependency, GlassConfig param name, BuildConfig import. Redesign and CI mitigation changes are uncommitted at the time of writing.
+`a10816d` (`style(rust): apply cargo fmt`) on `main`. The design, layout, motion, copy, and docs pass is uncommitted in the working tree.
 
 ## Latest workflow
 
-- Android CI: run 52103501794, commit 6caae97, failed on Robolectric HTTP 429.
-- Android Debug APK: run 52103501821, commit 6caae97, succeeded.
+- Android CI: run `52273140916`, commit `a10816d`, conclusion `failure`.
+  - Rust format, clippy, tests: success.
+  - Tauri Android debug APK: success.
+  - Frontend typecheck, lint, tests, and static build: failed at lint because `SearchScreen.tsx` had unescaped quote characters in JSX text. That line was replaced during the copy pass.
+- Android Debug APK: run `52273140872`, commit `a10816d`, conclusion `success`.
 
 ## Latest APK artifact
 
-- Workflow: Android Debug APK, run 52103501821.
-- Artifact: `omo-debug-apk-5`, 23,059,175 bytes.
+- Workflow: Android Debug APK, run `52273140872`, commit `a10816d`.
+- No newer artifact exists for the uncommitted working tree.
 
 ## Release status
 
-Not released yet.
+Not released yet. No release tag or signed artifact.
