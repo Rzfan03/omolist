@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.omo.music.core.common.OmoConstants
@@ -43,6 +44,11 @@ class PreferencesRepositoryImpl(
         val lyricsInactiveOpacity = floatPreferencesKey("lyrics_inactive_opacity")
         val lyricsActivePosition = floatPreferencesKey("lyrics_active_position")
         val lyricsAnimationIntensity = floatPreferencesKey("lyrics_animation_intensity")
+        val playbackSpeed = floatPreferencesKey("playback_speed")
+        val gaplessEnabled = booleanPreferencesKey("gapless_enabled")
+        val crossfadeMs = intPreferencesKey("crossfade_ms")
+        val queuePersistenceEnabled = booleanPreferencesKey("queue_persistence_enabled")
+        val keepListeningHistory = booleanPreferencesKey("keep_listening_history")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -70,7 +76,12 @@ class PreferencesRepositoryImpl(
                 animationIntensity = this[Keys.lyricsAnimationIntensity]
                     ?: defaults.lyricsStyle.animationIntensity,
             ).sanitized(),
-        )
+            playbackSpeed = this[Keys.playbackSpeed] ?: defaults.playbackSpeed,
+            gaplessEnabled = this[Keys.gaplessEnabled] ?: defaults.gaplessEnabled,
+            crossfadeMs = this[Keys.crossfadeMs] ?: defaults.crossfadeMs,
+            queuePersistenceEnabled = this[Keys.queuePersistenceEnabled] ?: defaults.queuePersistenceEnabled,
+            keepListeningHistory = this[Keys.keepListeningHistory] ?: defaults.keepListeningHistory,
+        ).sanitized()
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T =
@@ -104,6 +115,31 @@ class PreferencesRepositoryImpl(
         dataStore.edit { it[Keys.audioQuality] = quality.name }
     }
 
+    override suspend fun setPlaybackSpeed(speed: Float) {
+        dataStore.edit {
+            it[Keys.playbackSpeed] = speed.coerceIn(
+                AppSettings.MIN_PLAYBACK_SPEED,
+                AppSettings.MAX_PLAYBACK_SPEED,
+            )
+        }
+    }
+
+    override suspend fun setGaplessEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.gaplessEnabled] = enabled }
+    }
+
+    override suspend fun setCrossfadeMs(durationMs: Int) {
+        dataStore.edit { it[Keys.crossfadeMs] = durationMs.coerceIn(0, AppSettings.MAX_CROSSFADE_MS) }
+    }
+
+    override suspend fun setQueuePersistenceEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.queuePersistenceEnabled] = enabled }
+    }
+
+    override suspend fun setKeepListeningHistory(enabled: Boolean) {
+        dataStore.edit { it[Keys.keepListeningHistory] = enabled }
+    }
+
     override suspend fun setLyricsStyle(style: LyricsStyle) {
         val clean = style.sanitized()
         dataStore.edit { prefs ->
@@ -117,7 +153,7 @@ class PreferencesRepositoryImpl(
     }
 
     companion object {
-        const val MIN_BLUR_RADIUS = 0f
-        const val MAX_BLUR_RADIUS = 40f
+        const val MIN_BLUR_RADIUS = AppSettings.MIN_BLUR_RADIUS
+        const val MAX_BLUR_RADIUS = AppSettings.MAX_BLUR_RADIUS
     }
 }

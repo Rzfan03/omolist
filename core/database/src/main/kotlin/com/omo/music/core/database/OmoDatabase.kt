@@ -13,6 +13,7 @@ import com.omo.music.core.common.OmoConstants
  * - v1: initial OMO schema (profile, catalog cache, playlists, favorites, history, search, metadata cache).
  * - v2: adds an index on cached_metadata.expiresAt for pruning expired entries.
  * - v3: adds persisted playback queue tables queue_state and queue_items.
+ * - v4: adds playlist description/favorite and listening history playback metrics.
  */
 object DatabaseMigrations {
     val MIGRATION_1_2: Migration = object : Migration(1, 2) {
@@ -45,7 +46,18 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `playlists` ADD COLUMN `description` TEXT")
+            db.execSQL("ALTER TABLE `playlists` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `listening_history` ADD COLUMN `durationPlayed` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `listening_history` ADD COLUMN `trackDuration` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `listening_history` ADD COLUMN `playbackCompleted` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `listening_history` ADD COLUMN `source` TEXT")
+        }
+    }
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
 
 @Database(

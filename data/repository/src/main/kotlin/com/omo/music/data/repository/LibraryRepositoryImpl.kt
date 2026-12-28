@@ -103,6 +103,25 @@ class LibraryRepositoryImpl(
         }
     }
 
+    override suspend fun setPlaylistDescription(playlistId: Long, description: String?): Result<Unit> =
+        withContext(ioDispatcher) {
+            runCatching {
+                val existing = playlistDao.getPlaylist(playlistId)
+                    ?: throw NoSuchElementException("Playlist not found")
+                val clean = description?.trim()?.takeIf { it.isNotEmpty() }?.take(OmoConstants.MAX_PLAYLIST_DESCRIPTION_LENGTH)
+                playlistDao.update(existing.copy(description = clean, updatedAt = clock()))
+            }
+        }
+
+    override suspend fun setPlaylistFavorite(playlistId: Long, favorite: Boolean): Result<Unit> =
+        withContext(ioDispatcher) {
+            runCatching {
+                val existing = playlistDao.getPlaylist(playlistId)
+                    ?: throw NoSuchElementException("Playlist not found")
+                playlistDao.update(existing.copy(isFavorite = favorite, updatedAt = clock()))
+            }
+        }
+
     override suspend fun deletePlaylist(playlistId: Long): Result<Unit> = withContext(ioDispatcher) {
         runCatching {
             val existing = playlistDao.getPlaylist(playlistId)
@@ -192,9 +211,36 @@ class LibraryRepositoryImpl(
         runCatching {
             database.withTransaction {
                 songDao.upsert(song.toEntity())
-                historyDao.insert(ListeningHistoryEntity(songId = song.id, playedAt = clock()))
+                historyDao.insert(
+                    ListeningHistoryEntity(
+                        songId = song.id,
+                        playedAt = clock(),
+                        trackDuration = song.duration.coerceAtLeast(0L),
+                        source = song.sourceId,
+                    )
+                )
             }
         }
+    }
+
+    override suspend fun recordPlaybackEnded(
+        songId: String,
+        durationPlayedMs: Long,
+        trackDurationMs: Long,
+        completed: Boolean,
+    ): Result<Unit> = withContext(ioDispatcher) {
+        runCatching {
+            historyDao.updateLatestMetrics(
+                songId = songId,
+                durationPlayed = durationPlayedMs.coerceAtLeast(0L),
+                trackDuration = trackDurationMs.coerceAtLeast(0L),
+                completed = completed,
+            )
+        }
+    }
+
+    override suspend fun clearListeningHistory(): Result<Unit> = withContext(ioDispatcher) {
+        runCatching { historyDao.clear() }
     }
 
     override fun observeSearchHistory(limit: Int): Flow<List<SearchHistoryEntry>> =

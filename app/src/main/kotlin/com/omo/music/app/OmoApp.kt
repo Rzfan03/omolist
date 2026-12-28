@@ -65,6 +65,7 @@ import com.omo.music.feature.search.AlbumDetailRoute
 import com.omo.music.feature.search.ArtistDetailRoute
 import com.omo.music.feature.search.RemotePlaylistRoute
 import com.omo.music.feature.search.SearchRoute
+import com.omo.music.feature.settings.LicensesScreen
 import com.omo.music.feature.settings.SettingsRoute
 import kotlinx.coroutines.flow.map
 import com.omo.music.core.designsystem.theme.OmoSpacing
@@ -76,6 +77,7 @@ object OmoRoutes {
     const val PROFILE = "profile"
     const val EDIT_PROFILE = "edit_profile"
     const val SETTINGS = "settings"
+    const val LICENSES = "licenses"
     const val PLAYER = "player"
     const val LYRICS = "lyrics"
     const val PLAYLIST = "playlist/{playlistId}"
@@ -345,7 +347,14 @@ private fun OmoNavGraph(
                 settingsRepository = container.settingsRepository,
                 onBack = { navController.popBackStack() },
                 appVersion = BuildConfig.VERSION_NAME,
+                playback = container.playback,
+                libraryRepository = container.libraryRepository,
+                storageRepository = container.storageRepository,
+                onOpenLicenses = { navController.navigate(OmoRoutes.LICENSES) },
             )
+        }
+        composable(OmoRoutes.LICENSES) {
+            LicensesScreen(onBack = { navController.popBackStack() })
         }
         composable(OmoRoutes.PLAYER) {
             PlayerRoute(
@@ -357,6 +366,7 @@ private fun OmoNavGraph(
                     }
                 },
                 onOpenLyrics = { navController.navigate(OmoRoutes.LYRICS) { launchSingleTop = true } },
+                settingsRepository = container.settingsRepository,
             )
         }
         composable(OmoRoutes.LYRICS) {

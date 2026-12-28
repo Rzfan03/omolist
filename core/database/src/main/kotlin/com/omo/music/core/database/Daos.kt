@@ -190,6 +190,10 @@ interface HistoryDao {
     @Query(
         """
         SELECT h.id AS id, h.playedAt AS playedAt,
+               h.durationPlayed AS durationPlayed,
+               h.trackDuration AS trackDuration,
+               h.playbackCompleted AS playbackCompleted,
+               h.source AS source,
                s.id AS song_id, s.title AS song_title, s.artist AS song_artist,
                s.album AS song_album, s.artworkUrl AS song_artworkUrl,
                s.duration AS song_duration, s.sourceId AS song_sourceId
@@ -200,6 +204,27 @@ interface HistoryDao {
         """
     )
     fun observeHistory(limit: Int): Flow<List<HistoryRow>>
+
+    @Query(
+        """
+        UPDATE listening_history
+        SET durationPlayed = :durationPlayed,
+            trackDuration = :trackDuration,
+            playbackCompleted = :completed
+        WHERE id = (
+            SELECT id FROM listening_history
+            WHERE songId = :songId
+            ORDER BY id DESC
+            LIMIT 1
+        )
+        """
+    )
+    suspend fun updateLatestMetrics(
+        songId: String,
+        durationPlayed: Long,
+        trackDuration: Long,
+        completed: Boolean,
+    )
 
     @Query(
         """
@@ -219,6 +244,10 @@ interface HistoryDao {
 data class HistoryRow(
     val id: Long,
     val playedAt: Long,
+    val durationPlayed: Long,
+    val trackDuration: Long,
+    val playbackCompleted: Boolean,
+    val source: String?,
     @Embedded(prefix = "song_") val song: SongEntity,
 )
 
@@ -253,6 +282,9 @@ interface CachedMetadataDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: CachedMetadataEntity)
+
+    @Query("SELECT COUNT(*) FROM cached_metadata")
+    suspend fun count(): Int
 
     @Query("DELETE FROM cached_metadata WHERE expiresAt < :now")
     suspend fun deleteExpired(now: Long)

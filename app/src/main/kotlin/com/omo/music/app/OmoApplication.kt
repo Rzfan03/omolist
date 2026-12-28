@@ -7,7 +7,9 @@ import coil.ImageLoaderFactory
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import com.omo.music.core.playback.PlaybackEnvironment
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 class OmoApplication : Application(), ImageLoaderFactory {
     lateinit var container: AppContainer
@@ -18,10 +20,27 @@ class OmoApplication : Application(), ImageLoaderFactory {
         val appContainer = AppContainer(this)
         container = appContainer
 
+        val keepHistory = AtomicBoolean(true)
+        appContainer.appScope.launch {
+            appContainer.settingsRepository.settings.collectLatest { settings ->
+                keepHistory.set(settings.keepListeningHistory)
+            }
+        }
+
         // Fill the playback service locator before any controller binds to PlaybackService.
         PlaybackEnvironment.streamResolver = appContainer.musicRepository
         PlaybackEnvironment.onTrackStarted = { song ->
-            appContainer.libraryRepository.recordPlayed(song)
+            if (keepHistory.get()) appContainer.libraryRepository.recordPlayed(song)
+        }
+        PlaybackEnvironment.onTrackEnded = { song, positionMs, durationMs, completed ->
+            if (keepHistory.get()) {
+                appContainer.libraryRepository.recordPlaybackEnded(
+                    songId = song.id,
+                    durationPlayedMs = positionMs,
+                    trackDurationMs = durationMs,
+                    completed = completed,
+                )
+            }
         }
 
         // Remove managed images left behind by an interrupted save or crashed process.

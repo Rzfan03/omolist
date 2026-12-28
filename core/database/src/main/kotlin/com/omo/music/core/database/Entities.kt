@@ -1,5 +1,6 @@
 package com.omo.music.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -68,6 +69,8 @@ data class PlaylistEntity(
     val artworkUri: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    val description: String? = null,
+    @ColumnInfo(defaultValue = "0") val isFavorite: Boolean = false,
 )
 
 @Entity(
@@ -138,6 +141,10 @@ data class ListeningHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val songId: String,
     val playedAt: Long,
+    @ColumnInfo(defaultValue = "0") val durationPlayed: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val trackDuration: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val playbackCompleted: Boolean = false,
+    val source: String? = null,
 )
 
 @Entity(

@@ -73,6 +73,8 @@ fun PlaylistDetailScreen(
     onShuffle: (List<Song>) -> Unit,
     onRenameClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onToggleFavorite: () -> Unit = {},
+    onEditDescription: () -> Unit = {},
     onChangeArtwork: () -> Unit,
     onRemoveArtwork: () -> Unit,
     onSongMore: (Int, Song) -> Unit,
@@ -89,6 +91,17 @@ fun PlaylistDetailScreen(
             onBack = onBack,
             actions = {
                 if (detail != null) {
+                    GlassIconButton(
+                        icon = if (detail.playlist.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (detail.playlist.isFavorite) {
+                            "Remove playlist from favorites"
+                        } else {
+                            "Add playlist to favorites"
+                        },
+                        onClick = onToggleFavorite,
+                        selected = detail.playlist.isFavorite,
+                        container = false,
+                    )
                     GlassIconButton(
                         icon = Icons.Rounded.Edit,
                         contentDescription = "Rename playlist",
@@ -176,6 +189,17 @@ fun PlaylistDetailScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = OmoSpacing.xxl),
                                 )
+                                val description = playlist.description
+                                if (description != null) {
+                                    Spacer(Modifier.height(OmoSpacing.xs))
+                                    Text(
+                                        text = description,
+                                        style = OmoTheme.typography.bodySmall,
+                                        color = colors.secondaryText,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = OmoSpacing.xxl),
+                                    )
+                                }
                                 Spacer(Modifier.height(OmoSpacing.xs))
                                 Text(
                                     text = trackCountLabel(songs.size),
@@ -212,6 +236,11 @@ fun PlaylistDetailScreen(
                                     GlassButton(
                                         text = if (playlist.artworkUri == null) "Add artwork" else "Change artwork",
                                         onClick = onChangeArtwork,
+                                        style = GlassButtonStyle.Secondary,
+                                    )
+                                    GlassButton(
+                                        text = if (playlist.description == null) "Add description" else "Edit description",
+                                        onClick = onEditDescription,
                                         style = GlassButtonStyle.Secondary,
                                     )
                                     if (playlist.artworkUri != null) {

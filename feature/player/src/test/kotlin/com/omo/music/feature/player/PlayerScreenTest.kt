@@ -137,4 +137,23 @@ class PlayerScreenTest {
         rule.onNodeWithText("Shuffle queue").performClick()
         assertEquals(1, shuffled)
     }
+
+    @Test
+    fun audioControlsSheetShowsSpeedSleepAndEqualizer() {
+        setState(
+            state = PlaybackUiState(
+                currentSong = song,
+                queue = listOf(song),
+                durationMs = 180_000L,
+                playbackSpeed = 1.25f,
+                audioSessionId = 7,
+            ),
+        )
+        rule.onNodeWithContentDescription("Audio controls").performClick()
+        rule.onNodeWithText("Audio").assertIsDisplayed()
+        rule.onNodeWithText("Playback speed").assertIsDisplayed()
+        rule.onNodeWithText("Sleep timer").assertIsDisplayed()
+        rule.onNodeWithText("Equalizer").assertIsDisplayed()
+        rule.onNodeWithText("Audio visualizer").assertIsDisplayed()
+    }
 }

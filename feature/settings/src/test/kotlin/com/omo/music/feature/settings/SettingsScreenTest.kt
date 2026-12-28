@@ -1,9 +1,12 @@
 package com.omo.music.feature.settings
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.omo.music.core.designsystem.theme.GlassConfig
 import com.omo.music.core.designsystem.theme.OmoTheme
 import com.omo.music.domain.model.AppSettings
@@ -31,6 +34,7 @@ class SettingsScreenTest {
         onBack: () -> Unit = {},
         onTheme: (ThemeMode) -> Unit = {},
         onLyricsStyle: (LyricsStyle) -> Unit = {},
+        onClearHistory: () -> Unit = {},
     ) {
         rule.setContent {
             OmoTheme(themeMode = ThemeMode.DARK, glassConfig = glass) {
@@ -47,6 +51,7 @@ class SettingsScreenTest {
                     onDynamicArtworkChange = {},
                     onAudioQualityChange = {},
                     onLyricsStyleChange = onLyricsStyle,
+                    onClearListeningHistory = onClearHistory,
                 )
             }
         }
@@ -64,9 +69,27 @@ class SettingsScreenTest {
         rule.onNodeWithText("Reduced transparency").assertIsDisplayed()
         rule.onNodeWithText("Reduced motion").assertIsDisplayed()
         rule.onNodeWithText("Playback").assertIsDisplayed()
-        rule.onNodeWithText("Lyrics").assertIsDisplayed()
-        rule.onNodeWithText("About OMO").assertIsDisplayed()
         rule.onNodeWithText("Blur radius: 24 dp").assertIsDisplayed()
+
+        listOf("Audio", "Queue", "Lyrics", "Privacy", "Storage", "About OMO", "Open Source Licenses").forEach { title ->
+            rule.onNode(hasScrollAction()).performScrollToNode(hasText(title))
+            rule.onNodeWithText(title).assertIsDisplayed()
+        }
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("View licenses"))
+        rule.onNodeWithText("View licenses").assertIsDisplayed()
+    }
+
+    @Test
+    fun clearingListeningHistoryAsksForConfirmation() {
+        var cleared = 0
+        setSettings(onClearHistory = { cleared += 1 })
+
+        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Clear listening history"))
+        rule.onNodeWithText("Clear listening history").performClick()
+        rule.onNodeWithText("Clear listening history?").assertIsDisplayed()
+        assertEquals(0, cleared)
+        rule.onNodeWithText("Clear").performClick()
+        assertEquals(1, cleared)
     }
 
     @Test

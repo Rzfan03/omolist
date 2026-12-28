@@ -19,6 +19,8 @@ interface LibraryRepository {
     fun observePlaylistDetail(playlistId: Long): Flow<PlaylistDetail?>
     suspend fun createPlaylist(name: String): Result<Long>
     suspend fun renamePlaylist(playlistId: Long, name: String): Result<Unit>
+    suspend fun setPlaylistDescription(playlistId: Long, description: String?): Result<Unit>
+    suspend fun setPlaylistFavorite(playlistId: Long, favorite: Boolean): Result<Unit>
     suspend fun deletePlaylist(playlistId: Long): Result<Unit>
     suspend fun addSongToPlaylist(playlistId: Long, song: Song): Result<Unit>
     suspend fun removeSongFromPlaylist(playlistId: Long, songId: String): Result<Unit>
@@ -33,6 +35,13 @@ interface LibraryRepository {
     fun observeHistory(limit: Int = 100): Flow<List<ListeningHistoryEntry>>
     fun observeRecentlyPlayed(limit: Int = 10): Flow<List<Song>>
     suspend fun recordPlayed(song: Song): Result<Unit>
+    suspend fun recordPlaybackEnded(
+        songId: String,
+        durationPlayedMs: Long,
+        trackDurationMs: Long,
+        completed: Boolean,
+    ): Result<Unit>
+    suspend fun clearListeningHistory(): Result<Unit>
 
     fun observeSearchHistory(limit: Int = 20): Flow<List<SearchHistoryEntry>>
     suspend fun addSearchQuery(query: String): Result<Unit>

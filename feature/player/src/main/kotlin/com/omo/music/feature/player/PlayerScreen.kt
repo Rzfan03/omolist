@@ -3,6 +3,7 @@ package com.omo.music.feature.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -58,6 +60,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -75,15 +80,23 @@ import com.omo.music.core.designsystem.components.GlassButtonStyle
 import com.omo.music.core.designsystem.components.GlassCard
 import com.omo.music.core.designsystem.components.GlassIconButton
 import com.omo.music.core.designsystem.components.GlassSlider
+import com.omo.music.core.designsystem.components.GlassSliderRow
 import com.omo.music.core.designsystem.components.GlassTopBar
 import com.omo.music.core.designsystem.components.OmoEmptyState
 import com.omo.music.core.designsystem.components.glass
 import com.omo.music.core.designsystem.theme.OmoShapes
 import com.omo.music.core.designsystem.theme.OmoTheme
+import com.omo.music.core.playback.AudioEffectsState
 import com.omo.music.core.playback.PlaybackUiState
 import com.omo.music.core.playback.RepeatMode
+import com.omo.music.core.playback.VisualizerState
 import com.omo.music.domain.model.Song
 import com.omo.music.core.designsystem.theme.OmoSpacing
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Full player. Artwork supplies the atmosphere through a single blurred backdrop layer; every
@@ -109,10 +122,21 @@ fun PlayerScreen(
     onShuffleQueue: () -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenLyrics: () -> Unit = {},
+    audioEffects: AudioEffectsState = AudioEffectsState(),
+    visualizer: VisualizerState = VisualizerState(),
+    audioOutputInfo: String = "Android system audio",
+    onSetPlaybackSpeed: (Float) -> Unit = {},
+    onSetSleepTimer: (Int?) -> Unit = {},
+    onSetEqualizerEnabled: (Boolean) -> Unit = {},
+    onSetEqualizerPreset: (Int) -> Unit = {},
+    onSetEqualizerBandLevel: (Int, Int) -> Unit = {},
+    onSetBassBoost: (Int) -> Unit = {},
+    onSetVisualizerEnabled: (Boolean) -> Unit = {},
 ) {
     val colors = OmoTheme.colors
     val song = state.currentSong
     var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showAudio by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         ArtworkBackdrop(url = song?.artworkUrl)
@@ -127,6 +151,12 @@ fun PlayerScreen(
                 onBack = onBack,
                 actions = {
                     if (song != null) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.Tune,
+                            contentDescription = "Audio controls",
+                            onClick = { showAudio = true },
+                            container = false,
+                        )
                         GlassIconButton(
                             icon = Icons.Rounded.Subtitles,
                             contentDescription = "Show lyrics",
@@ -199,6 +229,23 @@ fun PlayerScreen(
                 onClearQueue()
                 showQueue = false
             },
+        )
+    }
+
+    if (showAudio) {
+        PlayerAudioSheet(
+            state = state,
+            audioEffects = audioEffects,
+            visualizer = visualizer,
+            audioOutputInfo = audioOutputInfo,
+            onDismiss = { showAudio = false },
+            onSetPlaybackSpeed = onSetPlaybackSpeed,
+            onSetSleepTimer = onSetSleepTimer,
+            onSetEqualizerEnabled = onSetEqualizerEnabled,
+            onSetEqualizerPreset = onSetEqualizerPreset,
+            onSetEqualizerBandLevel = onSetEqualizerBandLevel,
+            onSetBassBoost = onSetBassBoost,
+            onSetVisualizerEnabled = onSetVisualizerEnabled,
         )
     }
 }
@@ -637,6 +684,271 @@ private fun QueueSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlayerAudioSheet(
+    state: PlaybackUiState,
+    audioEffects: AudioEffectsState,
+    visualizer: VisualizerState,
+    audioOutputInfo: String,
+    onDismiss: () -> Unit,
+    onSetPlaybackSpeed: (Float) -> Unit,
+    onSetSleepTimer: (Int?) -> Unit,
+    onSetEqualizerEnabled: (Boolean) -> Unit,
+    onSetEqualizerPreset: (Int) -> Unit,
+    onSetEqualizerBandLevel: (Int, Int) -> Unit,
+    onSetBassBoost: (Int) -> Unit,
+    onSetVisualizerEnabled: (Boolean) -> Unit,
+) {
+    val colors = OmoTheme.colors
+    val speedOptions = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+    val speedLabels = speedOptions.map { option ->
+        if (option == option.toInt().toFloat()) "${option.toInt()}x" else "${option}x"
+    }
+    val selectedSpeed = speedOptions.indexOfFirst { abs(it - state.playbackSpeed) < 0.01f }
+    val sleepTabs = listOf("Off", "15 min", "30 min", "60 min")
+    val endsAt = state.sleepTimerEndsAtMs
+    val endLabel = endsAt?.let { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it)) }
+
+    GlassBottomSheet(onDismissRequest = onDismiss, scrollable = true) {
+        Text(
+            text = "Audio",
+            style = OmoTheme.typography.titleLarge,
+            color = colors.primaryText,
+        )
+        Text(
+            text = "Playback and device audio",
+            style = OmoTheme.typography.caption,
+            color = colors.secondaryText,
+            modifier = Modifier.padding(bottom = OmoSpacing.md),
+        )
+
+        Text(
+            text = "Playback speed",
+            style = OmoTheme.typography.titleSmall,
+            color = colors.primaryText,
+        )
+        Spacer(Modifier.height(OmoSpacing.xs))
+        GlassTabBar(
+            tabs = speedLabels,
+            selectedIndex = selectedSpeed,
+            onSelect = { index -> onSetPlaybackSpeed(speedOptions[index]) },
+            scrollable = true,
+            horizontalPadding = 0.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(OmoSpacing.md))
+        Text(
+            text = "Sleep timer",
+            style = OmoTheme.typography.titleSmall,
+            color = colors.primaryText,
+        )
+        Text(
+            text = if (endLabel != null) "Playback stops at $endLabel" else "Sleep timer is off",
+            style = OmoTheme.typography.bodySmall,
+            color = colors.secondaryText,
+        )
+        Spacer(Modifier.height(OmoSpacing.xs))
+        GlassTabBar(
+            tabs = sleepTabs,
+            selectedIndex = if (endsAt == null) 0 else -1,
+            onSelect = { index ->
+                onSetSleepTimer(
+                    when (index) {
+                        1 -> 15
+                        2 -> 30
+                        3 -> 60
+                        else -> null
+                    },
+                )
+            },
+            scrollable = true,
+            horizontalPadding = 0.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(Modifier.height(OmoSpacing.md))
+        AudioToggleRow(
+            title = "Equalizer",
+            subtitle = if (audioEffects.supported) {
+                "Applies device equalizer bands to this audio session."
+            } else {
+                audioEffects.message ?: "Start a track to use the equalizer."
+            },
+            checked = audioEffects.enabled,
+            onCheckedChange = onSetEqualizerEnabled,
+            enabled = audioEffects.supported,
+        )
+        if (audioEffects.supported) {
+            if (audioEffects.presets.isNotEmpty()) {
+                Spacer(Modifier.height(OmoSpacing.xs))
+                GlassTabBar(
+                    tabs = audioEffects.presets,
+                    selectedIndex = audioEffects.activePreset,
+                    onSelect = onSetEqualizerPreset,
+                    scrollable = true,
+                    horizontalPadding = 0.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            audioEffects.bands.forEach { band ->
+                val range = (band.maxLevel - band.minLevel).coerceAtLeast(1)
+                val fraction = ((band.level - band.minLevel).toFloat() / range).coerceIn(0f, 1f)
+                Spacer(Modifier.height(OmoSpacing.xs))
+                GlassSliderRow(
+                    label = if (band.centerFrequencyHz >= 1000) {
+                        "${band.centerFrequencyHz / 1000} kHz"
+                    } else {
+                        "${band.centerFrequencyHz} Hz"
+                    },
+                    valueText = "${band.level / 100} dB",
+                    value = fraction,
+                    enabled = audioEffects.enabled,
+                    onChange = {},
+                    onChangeFinished = { value ->
+                        onSetEqualizerBandLevel(
+                            band.index,
+                            band.minLevel + (value * range).roundToInt(),
+                        )
+                    },
+                )
+            }
+            if (audioEffects.bassSupported) {
+                Spacer(Modifier.height(OmoSpacing.xs))
+                GlassSliderRow(
+                    label = "Bass boost",
+                    valueText = "${audioEffects.bassStrength / 10}%",
+                    value = audioEffects.bassStrength / 1000f,
+                    enabled = audioEffects.enabled,
+                    onChange = {},
+                    onChangeFinished = { value -> onSetBassBoost((value * 1000f).roundToInt()) },
+                )
+            }
+        }
+
+        Spacer(Modifier.height(OmoSpacing.xs))
+        AudioToggleRow(
+            title = "Audio visualizer",
+            subtitle = visualizer.message
+                ?: if (visualizer.enabled) {
+                    "Live waveform from the current audio session."
+                } else {
+                    "Shows live waveform data while a track plays."
+                },
+            checked = visualizer.enabled,
+            onCheckedChange = onSetVisualizerEnabled,
+        )
+        if (visualizer.enabled && visualizer.bands.isNotEmpty()) {
+            Spacer(Modifier.height(OmoSpacing.xs))
+            PlayerVisualizerBars(
+                bands = visualizer.bands,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+            )
+        }
+
+        Spacer(Modifier.height(OmoSpacing.md))
+        Text(
+            text = "Audio output",
+            style = OmoTheme.typography.titleSmall,
+            color = colors.primaryText,
+        )
+        Text(
+            text = audioOutputInfo,
+            style = OmoTheme.typography.bodySmall,
+            color = colors.secondaryText,
+        )
+        Text(
+            text = if (state.audioSessionId > 0) {
+                "Audio session ${state.audioSessionId}"
+            } else {
+                "No active audio session"
+            },
+            style = OmoTheme.typography.caption,
+            color = colors.mutedText,
+        )
+    }
+}
+
+@Composable
+private fun AudioToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    val colors = OmoTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(
+                enabled = enabled,
+                role = Role.Switch,
+                onClick = { onCheckedChange(!checked) },
+            )
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = OmoTheme.typography.titleSmall,
+                color = if (enabled) colors.primaryText else colors.mutedText,
+            )
+            Text(
+                text = subtitle,
+                style = OmoTheme.typography.bodySmall,
+                color = if (enabled) colors.secondaryText else colors.mutedText,
+            )
+        }
+        Spacer(Modifier.width(OmoSpacing.sm))
+        androidx.compose.material3.Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = colors.onAccent,
+                checkedTrackColor = colors.accent,
+                checkedBorderColor = colors.accent,
+                uncheckedThumbColor = colors.secondaryText,
+                uncheckedTrackColor = colors.surfaceHigh,
+                uncheckedBorderColor = colors.glassBorder,
+                disabledCheckedThumbColor = colors.mutedText,
+                disabledCheckedTrackColor = colors.divider,
+                disabledUncheckedThumbColor = colors.mutedText,
+                disabledUncheckedTrackColor = colors.surfaceHigh,
+                disabledUncheckedBorderColor = colors.divider,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun PlayerVisualizerBars(
+    bands: List<Float>,
+    modifier: Modifier = Modifier,
+) {
+    val colors = OmoTheme.colors
+    Canvas(modifier = modifier) {
+        if (bands.isEmpty()) return@Canvas
+        val gap = size.width * 0.01f
+        val barWidth = ((size.width - gap * (bands.size - 1)) / bands.size).coerceAtLeast(1f)
+        bands.forEachIndexed { index, level ->
+            val height = size.height * level.coerceIn(0.04f, 1f)
+            val left = index * (barWidth + gap)
+            drawRoundRect(
+                color = colors.accent,
+                topLeft = Offset(left, size.height - height),
+                size = Size(barWidth, height),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+            )
         }
     }
 }

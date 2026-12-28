@@ -12,6 +12,7 @@ import com.omo.music.domain.model.RemotePlaylistDetail
 import com.omo.music.domain.model.SearchFilter
 import com.omo.music.domain.model.SearchResults
 import com.omo.music.domain.model.Song
+import com.omo.music.domain.model.StorageSummary
 import com.omo.music.domain.model.StreamInfo
 import com.omo.music.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +59,11 @@ interface SettingsRepository {
     suspend fun setDynamicArtworkBackground(enabled: Boolean)
     suspend fun setAudioQuality(quality: AudioQuality)
     suspend fun setLyricsStyle(style: LyricsStyle)
+    suspend fun setPlaybackSpeed(speed: Float)
+    suspend fun setGaplessEnabled(enabled: Boolean)
+    suspend fun setCrossfadeMs(durationMs: Int)
+    suspend fun setQueuePersistenceEnabled(enabled: Boolean)
+    suspend fun setKeepListeningHistory(enabled: Boolean)
 }
 
 /** Loads and saves the playback queue across app restarts. */
@@ -65,4 +71,10 @@ interface QueueRepository {
     suspend fun loadQueue(): QueueSnapshot?
     suspend fun saveQueue(snapshot: QueueSnapshot)
     suspend fun clearQueue()
+}
+
+/** Reports and clears OMO's local caches without touching user library data or managed images. */
+interface StorageRepository {
+    suspend fun summary(): StorageSummary
+    suspend fun clearCache(): Result<Unit>
 }

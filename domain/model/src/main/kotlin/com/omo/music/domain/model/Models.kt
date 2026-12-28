@@ -66,7 +66,9 @@ data class RemotePlaylist(
 data class Playlist(
     val id: Long,
     val name: String,
+    val description: String? = null,
     val artworkUri: String? = null,
+    val isFavorite: Boolean = false,
     val createdAt: Long,
     val updatedAt: Long,
     val trackCount: Int = 0,
@@ -90,6 +92,10 @@ data class ListeningHistoryEntry(
     val id: Long,
     val song: Song,
     val playedAt: Long,
+    val durationPlayedMs: Long = 0L,
+    val trackDurationMs: Long = 0L,
+    val playbackCompleted: Boolean = false,
+    val source: String? = null,
 )
 
 data class SearchHistoryEntry(
@@ -107,4 +113,15 @@ data class QueueSnapshot(
     val shuffleEnabled: Boolean = false,
     val repeatMode: String = "OFF",
     val updatedAt: Long = 0L,
+)
+
+/** Local storage breakdown shown in Settings. Sizes are bytes, never estimates. */
+data class StorageSummary(
+    val cacheBytes: Long = 0L,
+    val cacheFileCount: Int = 0,
+    val imageBytes: Long = 0L,
+    val imageCount: Int = 0,
+    val databaseBytes: Long = 0L,
+    val cachedMetadataCount: Int = 0,
+    val localMusicCount: Int = 0,
 )

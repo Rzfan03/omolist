@@ -41,7 +41,27 @@ data class AppSettings(
     val dynamicArtworkBackground: Boolean = true,
     val audioQuality: AudioQuality = AudioQuality.HIGH,
     val lyricsStyle: LyricsStyle = LyricsStyle(),
-)
+    val playbackSpeed: Float = 1f,
+    val gaplessEnabled: Boolean = true,
+    val crossfadeMs: Int = 0,
+    val queuePersistenceEnabled: Boolean = true,
+    val keepListeningHistory: Boolean = true,
+) {
+    fun sanitized(): AppSettings = copy(
+        blurRadius = blurRadius.coerceIn(MIN_BLUR_RADIUS, MAX_BLUR_RADIUS),
+        playbackSpeed = playbackSpeed.coerceIn(MIN_PLAYBACK_SPEED, MAX_PLAYBACK_SPEED),
+        crossfadeMs = crossfadeMs.coerceIn(0, MAX_CROSSFADE_MS),
+        lyricsStyle = lyricsStyle.sanitized(),
+    )
+
+    companion object {
+        const val MIN_BLUR_RADIUS = 0f
+        const val MAX_BLUR_RADIUS = 40f
+        const val MIN_PLAYBACK_SPEED = 0.5f
+        const val MAX_PLAYBACK_SPEED = 2f
+        const val MAX_CROSSFADE_MS = 12_000
+    }
+}
 
 enum class LyricsFontWeight(val label: String) {
     NORMAL("Regular"),

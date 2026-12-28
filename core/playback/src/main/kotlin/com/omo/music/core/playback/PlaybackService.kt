@@ -83,6 +83,10 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        exoPlayer.setPauseAtEndOfMediaItems(!PlaybackEnvironment.gaplessEnabled)
+        PlaybackEnvironment.onGaplessChanged = { enabled ->
+            runCatching { exoPlayer.setPauseAtEndOfMediaItems(!enabled) }
+        }
         exoPlayer.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val song = mediaItem?.let(SongMediaItems::toSong) ?: return

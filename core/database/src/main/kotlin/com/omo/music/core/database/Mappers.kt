@@ -74,7 +74,9 @@ fun AlbumWithArtistName.toDomain() = album.toDomain(artistName)
 fun PlaylistWithCount.toDomain() = Playlist(
     id = playlist.id,
     name = playlist.name,
+    description = playlist.description,
     artworkUri = playlist.artworkUri,
+    isFavorite = playlist.isFavorite,
     createdAt = playlist.createdAt,
     updatedAt = playlist.updatedAt,
     trackCount = trackCount,
@@ -84,6 +86,10 @@ fun HistoryRow.toDomain() = ListeningHistoryEntry(
     id = id,
     song = song.toDomain(),
     playedAt = playedAt,
+    durationPlayedMs = durationPlayed,
+    trackDurationMs = trackDuration,
+    playbackCompleted = playbackCompleted,
+    source = source,
 )
 
 fun SearchHistoryEntity.toDomain() = SearchHistoryEntry(id = id, query = query, searchedAt = searchedAt)

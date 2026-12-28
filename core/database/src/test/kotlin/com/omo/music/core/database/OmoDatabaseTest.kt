@@ -187,9 +187,9 @@ class OmoDatabaseTest {
     }
 
     @Test
-    fun migrationListCoversVersionOneToThree() {
-        assertEquals(3, com.omo.music.core.common.OmoConstants.DATABASE_VERSION)
-        assertEquals(2, DatabaseMigrations.ALL.size)
+    fun migrationListCoversVersionOneToFour() {
+        assertEquals(4, com.omo.music.core.common.OmoConstants.DATABASE_VERSION)
+        assertEquals(3, DatabaseMigrations.ALL.size)
     }
 
     @Test

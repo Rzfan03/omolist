@@ -54,6 +54,7 @@ fun PlaylistDetailRoute(
 
     var sheetSelection by remember { mutableStateOf<Pair<Int, Song>?>(null) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showDescriptionDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var deleteBusy by remember { mutableStateOf(false) }
 
@@ -86,6 +87,26 @@ fun PlaylistDetailRoute(
         },
         onRenameClick = { showRenameDialog = true },
         onDeleteClick = { showDeleteDialog = true },
+        onToggleFavorite = {
+            val playlist = detail?.playlist
+            if (playlist != null) {
+                scope.launch {
+                    libraryRepository.setPlaylistFavorite(playlistId, !playlist.isFavorite).fold(
+                        onSuccess = {
+                            toast(
+                                if (playlist.isFavorite) {
+                                    "Removed playlist from favorites"
+                                } else {
+                                    "Added playlist to favorites"
+                                }
+                            )
+                        },
+                        onFailure = { toast(it.toUserMessage()) },
+                    )
+                }
+            }
+        },
+        onEditDescription = { showDescriptionDialog = true },
         onChangeArtwork = {
             artworkPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
@@ -157,6 +178,26 @@ fun PlaylistDetailRoute(
                     )
                 }
                 sheetSelection = null
+            },
+        )
+    }
+
+    if (showDescriptionDialog && detail != null) {
+        TextInputDialog(
+            title = "Playlist description",
+            label = "Description",
+            placeholder = "What is this playlist for?",
+            initialValue = detail.playlist.description.orEmpty(),
+            confirmText = "Save",
+            onDismiss = { showDescriptionDialog = false },
+            onConfirm = { description ->
+                showDescriptionDialog = false
+                scope.launch {
+                    libraryRepository.setPlaylistDescription(playlistId, description).fold(
+                        onSuccess = { toast("Playlist description saved") },
+                        onFailure = { toast(it.toUserMessage()) },
+                    )
+                }
             },
         )
     }
