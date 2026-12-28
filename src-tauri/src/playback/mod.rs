@@ -1,4 +1,4 @@
-use crate::domain::models::{QueueSnapshot, RepeatMode};
+use crate::domain::models::QueueSnapshot;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

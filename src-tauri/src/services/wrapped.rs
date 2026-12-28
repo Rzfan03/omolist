@@ -92,7 +92,7 @@ pub fn compute(
     range: WrappedRange,
 ) -> WrappedStats {
     let all_history = history;
-    let mut history: Vec<ListeningHistoryEntry> = all_history
+    let history: Vec<ListeningHistoryEntry> = all_history
         .iter()
         .filter(|entry| entry.played_at >= range.start_ms && entry.played_at < range.end_ms)
         .cloned()

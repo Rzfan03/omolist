@@ -6,9 +6,9 @@ pub mod system;
 use crate::AppState;
 use std::sync::MutexGuard;
 
-pub fn lock_db(
-    state: &tauri::State<'_, AppState>,
-) -> Result<MutexGuard<'_, rusqlite::Connection>, String> {
+pub fn lock_db<'a>(
+    state: &'a tauri::State<'a, AppState>,
+) -> Result<MutexGuard<'a, rusqlite::Connection>, String> {
     state
         .db
         .lock()
