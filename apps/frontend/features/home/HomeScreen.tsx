@@ -139,7 +139,10 @@ function RemoteShelf({
     };
   }, [query, filter, revision]);
 
-  const songs = useMemo(() => items.filter((item) => item.kind === "song"), [items]);
+  const songs = useMemo(
+    () => items.filter((item) => item.kind === "song").map((item) => parseCatalogSong(item)),
+    [items],
+  );
 
   if (loading) {
     return (

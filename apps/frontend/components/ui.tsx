@@ -15,7 +15,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type ChangeEvent,
-  type KeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -132,7 +132,7 @@ export interface TextInputProps {
   type?: "text" | "password" | "email" | "url" | "number" | "search" | "date" | "time";
   inputMode?: "text" | "decimal" | "numeric" | "search" | "email" | "url";
   onChange?: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-  onKeyDown?: (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   onBlur?: () => void;
 }
 
@@ -180,7 +180,7 @@ export function TextInput({
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           onChange={onChange as ((event: ChangeEvent<HTMLTextAreaElement>) => void) | undefined}
-          onKeyDown={onKeyDown as ((event: KeyboardEvent<HTMLTextAreaElement>) => void) | undefined}
+          onKeyDown={onKeyDown as ((event: ReactKeyboardEvent<HTMLTextAreaElement>) => void) | undefined}
           onBlur={onBlur}
           className={cn(fieldBase, borderClass, "min-h-[96px] resize-y py-3 leading-relaxed")}
         />
@@ -200,7 +200,7 @@ export function TextInput({
           aria-invalid={Boolean(error)}
           aria-describedby={describedBy}
           onChange={onChange as ((event: ChangeEvent<HTMLInputElement>) => void) | undefined}
-          onKeyDown={onKeyDown as ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined}
+          onKeyDown={onKeyDown as ((event: ReactKeyboardEvent<HTMLInputElement>) => void) | undefined}
           onBlur={onBlur}
           className={cn(fieldBase, borderClass, "min-h-[48px]")}
         />
