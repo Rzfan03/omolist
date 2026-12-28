@@ -35,7 +35,7 @@ Awaiting user approval of the app design and copy before committing, pushing, an
 ### Frontend features
 
 - Auth: centered OMO mark and single-column form, username-only local profile with validation, error state, and non-secure notice.
-- Home: "Listen Now" header with greeting, direct search input to Search, hero card, customizable shelves (Recently played, Continue listening, Quick picks, Recommended songs, albums, artists, Recently added), per-shelf loading/empty/error states, and drag-to-reorder of sections in the customize sheet.
+- Home: "Listen Now" header with greeting, direct search input to Search, and one Songs list combining recent, local, and liked songs with remote recommendations. Loading, empty, and error states are kept; the hero card and extra shelves were removed for a direct layout.
 - Search: debounced queries, category tiles, segmented filter tabs, recent searches, prefilled query route, pagination, album/artist/remote playlist detail pages.
 - Library: Liked, Playlists, Local, History tabs; create playlist sheet; recent plays rail; clear history confirmation; playlist detail with artwork editing, drag reorder, add/remove tracks, delete confirmation.
 - Local music: multi-file import, metadata and embedded artwork, private storage copy, per-file removal, format and size limits, audio effect capability notices.
