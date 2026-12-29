@@ -1,5 +1,4 @@
-# OMO
-
+<img src="https://github.com/Rzfan03/omolist/blob/main/apps/frontend/public/brand/omo-logo.png" height=100 width=200 />
 OMO is a local-first Android music player with a full glassmorphism interface and cover-driven ambient color. It keeps your profile, playlists, liked songs, listening history, and preferences on the device, and uses YouTube Music for catalog search, browsing, and audio streams.
 
 ## Features
