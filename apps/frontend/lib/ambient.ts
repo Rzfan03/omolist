@@ -1,3 +1,5 @@
+import { artworkCandidates } from "./utils";
+
 export type AmbientRgb = [number, number, number];
 export type AmbientPalette = [string, string, string];
 
@@ -231,7 +233,15 @@ export function loadAmbientPalette(url: string): Promise<AmbientPalette | null> 
     paletteCache.set(url, cached);
     return cached;
   }
-  const task = extractAmbientPalette(url).catch(() => null);
+  const task = (async () => {
+    for (const candidate of artworkCandidates(url)) {
+      const palette = await extractAmbientPalette(candidate).catch(() => null);
+      if (palette) {
+        return palette;
+      }
+    }
+    return null;
+  })();
   paletteCache.set(url, task);
   if (paletteCache.size > MAX_PALETTE_CACHE) {
     const oldest = paletteCache.keys().next().value;

@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod database;
 pub mod domain;
+pub mod media_protocol;
 pub mod playback;
 pub mod providers;
 pub mod repositories;
@@ -34,6 +35,9 @@ fn resolve_cache_dir(app: &tauri::App) -> Result<PathBuf, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .register_uri_scheme_protocol("omomedia", |ctx, request| {
+            media_protocol::handle(ctx, request)
+        })
         .setup(|app| {
             let data_dir = resolve_data_dir(app)?;
             let cache_dir = resolve_cache_dir(app)?;

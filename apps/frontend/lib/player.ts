@@ -44,6 +44,9 @@ class AudioEngine {
   private crossfadeMs = 0;
   private pendingSeekMs: number | null = null;
   private currentKind: AudioSourceKind | null = null;
+  private equalizerEnabled = false;
+  private equalizerGains: number[] = [0, 0, 0, 0, 0];
+  private bassBoost = 0;
 
   setCallbacks(callbacks: PlayerCallbacks | null) {
     this.callbacks = callbacks;
@@ -207,14 +210,11 @@ class AudioEngine {
     this.fadeInOnPlaying = shouldFadeIn && this.crossfadeMs > 0;
     audio.volume = this.fadeInOnPlaying ? 0 : this.volume;
 
-    if (source.kind === "local") {
+    if (source.kind === "local" && this.equalizerEnabled) {
       this.setupEffects(audio);
+      this.applyEffectGains();
       if (this.context && this.context.state === "suspended") {
-        try {
-          await this.context.resume();
-        } catch {
-          // Audio context resume requires a user gesture; playback still works if blocked later.
-        }
+        void this.context.resume().catch(() => undefined);
       }
     }
 
@@ -279,7 +279,12 @@ class AudioEngine {
     if (!audio) {
       return;
     }
-    if (this.context && this.currentKind === "local" && this.context.state === "suspended") {
+    if (
+      this.effectsConnected &&
+      this.context &&
+      this.currentKind === "local" &&
+      this.context.state === "suspended"
+    ) {
       try {
         await this.context.resume();
       } catch {
@@ -320,19 +325,32 @@ class AudioEngine {
     this.callbacks?.onTime(Math.round(clamped), Math.round(durationMs));
   }
 
+  private applyEffectGains() {
+    this.filters.forEach((filter, index) => {
+      filter.gain.value = this.equalizerEnabled ? (this.equalizerGains[index] ?? 0) : 0;
+    });
+    if (this.bassFilter) {
+      this.bassFilter.gain.value = this.equalizerEnabled ? this.bassBoost : 0;
+    }
+  }
+
   setEqualizer(enabled: boolean, gains: number[], bassBoost: number) {
+    this.equalizerEnabled = enabled;
+    this.equalizerGains = gains;
+    this.bassBoost = bassBoost;
+    if (!this.audio || this.currentKind !== "local") {
+      return;
+    }
+    if (enabled && !this.effectsConnected) {
+      this.setupEffects(this.audio);
+    }
     if (!this.effectsConnected) {
       return;
     }
     if (this.context && this.context.state === "suspended") {
       void this.context.resume().catch(() => undefined);
     }
-    this.filters.forEach((filter, index) => {
-      filter.gain.value = enabled ? (gains[index] ?? 0) : 0;
-    });
-    if (this.bassFilter) {
-      this.bassFilter.gain.value = enabled ? bassBoost : 0;
-    }
+    this.applyEffectGains();
   }
 
   stop() {
@@ -366,6 +384,9 @@ class AudioEngine {
 
   getAnalyser(): AnalyserNode | null {
     if (this.currentKind !== "local") {
+      return null;
+    }
+    if (!this.equalizerEnabled || !this.analyser) {
       return null;
     }
     return this.analyser;

@@ -37,7 +37,6 @@ import {
   ErrorState,
   GlassButton,
   IconButton,
-  LoadingState,
   MediaArtwork,
   Page,
   Sheet,
@@ -123,6 +122,22 @@ function SortablePlaylistRow({
         <Icon icon={faTrash} className="h-3.5 w-3.5" />
       </button>
     </li>
+  );
+}
+
+function PlaylistRowsSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="glass divide-y divide-line overflow-hidden rounded-[24px]" aria-hidden="true">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="flex min-h-[56px] items-center gap-3 px-3 py-1.5">
+          <Skeleton className="h-10 w-10 shrink-0 rounded-[12px]" />
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-3.5 w-2/5 rounded-full" />
+            <Skeleton className="mt-2 h-2.5 w-1/4 rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -321,22 +336,25 @@ export function PlaylistDetailScreen({ playlistId }: { playlistId: number }) {
   if (loading) {
     return (
       <Page width="narrow">
-        <div className="mb-4 flex items-center gap-2">
+        <span className="sr-only" role="status" aria-live="polite">
+          Loading playlist
+        </span>
+        <div className="mb-4 flex items-center justify-between gap-2">
           <IconButton icon={faArrowLeft} label="Back" onClick={back} />
-          <span className="text-sm font-semibold text-ink-secondary">Playlist</span>
         </div>
-        <div
-          className="glass-strong mb-5 flex items-center gap-4 rounded-[28px] p-4 sm:gap-6 sm:p-6"
-          aria-hidden="true"
-        >
-          <Skeleton className="h-28 w-28 shrink-0 rounded-[18px] sm:h-36 sm:w-36" />
-          <div className="min-w-0 flex-1 space-y-3">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-6 w-2/3" />
-            <Skeleton className="h-3.5 w-1/2" />
+        <div className="glass-strong mb-5 overflow-hidden rounded-[28px] p-4 sm:p-6" aria-hidden="true">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Skeleton className="h-28 w-28 shrink-0 rounded-[18px] sm:h-36 sm:w-36 sm:rounded-[24px] lg:h-40 lg:w-40" />
+            <div className="min-w-0 flex-1">
+              <Skeleton className="h-6 w-4/5 rounded-full sm:h-7 lg:h-8" />
+              <Skeleton className="mt-2.5 h-3.5 w-3/5 rounded-full" />
+            </div>
           </div>
         </div>
-        <LoadingState label="Loading playlist" rows={6} />
+        <div className="mb-4 flex gap-2 sm:max-w-[360px]" aria-hidden="true">
+          <Skeleton className="h-12 flex-1 rounded-full" />
+        </div>
+        <PlaylistRowsSkeleton rows={6} />
       </Page>
     );
   }

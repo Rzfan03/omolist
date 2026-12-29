@@ -2,9 +2,106 @@
 
 import { faCompactDisc, faListUl, faMusic, faUser } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { Avatar, MediaArtwork } from "@/components/ui";
+import { Avatar, MediaArtwork, Skeleton } from "@/components/ui";
 import { useMotionReveal } from "@/lib/motion";
+import type { Song } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const MEDIA_CARD_FRAME =
+  "relative flex aspect-[10/9] w-[156px] shrink-0 flex-col justify-end overflow-hidden rounded-[20px] bg-[#1a1918] p-3 text-left shadow-sm sm:w-[184px]";
+
+export function MediaCardSkeleton({ className }: { className?: string }) {
+  return (
+    <Skeleton
+      className={cn(
+        "aspect-[10/9] w-[156px] shrink-0 rounded-[20px] sm:w-[184px]",
+        className,
+      )}
+    />
+  );
+}
+
+export function MediaCard({
+  title,
+  subtitle,
+  artwork,
+  icon = faMusic,
+  onClick,
+  ariaLabel,
+  playing = false,
+  className,
+}: {
+  title: string;
+  subtitle: string;
+  artwork?: string | null;
+  icon?: IconDefinition;
+  onClick: () => void;
+  ariaLabel: string;
+  playing?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      aria-current={playing ? "true" : undefined}
+      className={cn(
+        MEDIA_CARD_FRAME,
+        "group transition-transform duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/60 motion-reduce:transition-none motion-reduce:active:scale-100",
+        playing && "ring-2 ring-ink/70",
+        className,
+      )}
+    >
+      <MediaArtwork
+        path={artwork}
+        alt=""
+        icon={icon}
+        iconClassName="h-9 w-9 max-h-9 max-w-9 text-white/45"
+        className="absolute inset-0 h-full w-full rounded-none border-0 bg-transparent shadow-none transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+      />
+      <span
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"
+        aria-hidden="true"
+      />
+      <span className="relative z-10 block min-w-0">
+        <span className="line-clamp-1 text-[15px] font-bold leading-tight tracking-[-0.01em] text-white sm:text-base">
+          {title}
+        </span>
+        <span className="mt-0.5 block truncate text-[11px] font-medium text-white/80">{subtitle}</span>
+      </span>
+    </button>
+  );
+}
+
+export function SongCard({
+  song,
+  onPlay,
+  playing = false,
+  className,
+}: {
+  song: Song;
+  onPlay: () => void;
+  playing?: boolean;
+  className?: string;
+}) {
+  const subtitle = song.source === "local" ? "Local" : "Song";
+  return (
+    <MediaCard
+      title={song.title}
+      subtitle={subtitle}
+      artwork={song.artworkUrl}
+      icon={faMusic}
+      onClick={onPlay}
+      ariaLabel={`Play ${song.title} by ${song.artist}`}
+      playing={playing}
+      className={className}
+    />
+  );
+}
+
+// Ensure SongCard uses the reference-style MediaCard with 20px radius
+// The MediaCard already has: rounded-[20px], aspect-[10/9], bottom gradient, etc.
 
 export function CatalogCard({
   title,

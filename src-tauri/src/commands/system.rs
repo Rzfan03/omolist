@@ -90,7 +90,12 @@ pub fn library_local_audio(
     if !path.starts_with(&base) {
         return Err("That file is outside local music storage.".into());
     }
-    media::read_data_url(&path)
+    let encoded = urlencoding::encode(&song_id);
+    #[cfg(any(target_os = "android", target_os = "windows"))]
+    let url = format!("http://omomedia.localhost/{encoded}");
+    #[cfg(not(any(target_os = "android", target_os = "windows")))]
+    let url = format!("omomedia://localhost/{encoded}");
+    Ok(url)
 }
 
 #[tauri::command]

@@ -8,10 +8,13 @@ import {
   IconButton,
   MediaArtwork,
   Page,
-  Sheet,
-  SliderRow,
   TextInput,
 } from "@/components/ui";
+import {
+  ImageCropSheet,
+  type ImageCropState,
+  type ProfileImageKind,
+} from "@/components/ImageCropSheet";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
@@ -22,16 +25,6 @@ import {
   validateImageFile,
   validateUsername,
 } from "@/lib/utils";
-
-type ImageKind = "avatar" | "banner";
-
-interface CropState {
-  kind: ImageKind;
-  dataUrl: string;
-  zoom: number;
-  offsetX: number;
-  offsetY: number;
-}
 
 export function EditProfileScreen() {
   const profile = useAppStore((state) => state.profile);
@@ -52,7 +45,7 @@ export function EditProfileScreen() {
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [savingUsername, setSavingUsername] = useState(false);
 
-  const [crop, setCrop] = useState<CropState | null>(null);
+  const [crop, setCrop] = useState<ImageCropState | null>(null);
   const [cropError, setCropError] = useState<string | null>(null);
   const [applyingCrop, setApplyingCrop] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -75,7 +68,7 @@ export function EditProfileScreen() {
     }
   }
 
-  async function pickImage(file: File | null, kind: ImageKind) {
+  async function pickImage(file: File | null, kind: ProfileImageKind) {
     if (!file) {
       return;
     }
@@ -127,7 +120,7 @@ export function EditProfileScreen() {
     }
   }
 
-  async function removeImage(kind: ImageKind) {
+  async function removeImage(kind: ProfileImageKind) {
     setImageError(null);
     if (kind === "avatar") {
       await deleteStaged(stagedAvatar);
@@ -346,74 +339,14 @@ export function EditProfileScreen() {
         <p className="text-xs leading-relaxed text-ink-tertiary">Local identity only. Not secure authentication.</p>
       </section>
 
-      <Sheet
-        open={Boolean(crop)}
-        onClose={() => !applyingCrop && setCrop(null)}
-        title={crop?.kind === "avatar" ? "Crop profile photo" : "Position banner"}
-      >
-        {crop ? (
-          <div className="space-y-4">
-            <div
-              className={
-                crop.kind === "avatar"
-                  ? "relative mx-auto aspect-square w-full max-w-[280px] overflow-hidden rounded-full bg-ink/5 shadow-sm"
-                  : "relative aspect-[16/6] w-full overflow-hidden rounded-large bg-ink/5 shadow-sm"
-              }
-            >
-              <img
-                src={crop.dataUrl}
-                alt="Selected image preview"
-                width={640}
-                height={640}
-                className="h-full w-full object-cover"
-                style={{
-                  transform: `translate(${crop.offsetX * 18}%, ${crop.offsetY * 18}%) scale(${crop.zoom})`,
-                }}
-              />
-            </div>
-            {!crop.dataUrl.startsWith("data:image/gif") ? (
-              <>
-                <SliderRow
-                  label="Zoom"
-                  min={1}
-                  max={2.5}
-                  step={0.01}
-                  value={crop.zoom}
-                  displayValue={`${crop.zoom.toFixed(2)}x`}
-                  onChange={(value) => setCrop({ ...crop, zoom: value })}
-                />
-                <SliderRow
-                  label="Horizontal position"
-                  min={-1}
-                  max={1}
-                  step={0.01}
-                  value={crop.offsetX}
-                  onChange={(value) => setCrop({ ...crop, offsetX: value })}
-                />
-                <SliderRow
-                  label="Vertical position"
-                  min={-1}
-                  max={1}
-                  step={0.01}
-                  value={crop.offsetY}
-                  onChange={(value) => setCrop({ ...crop, offsetY: value })}
-                />
-              </>
-            ) : (
-              <p className="text-xs text-ink-tertiary">GIF banners skip cropping.</p>
-            )}
-            {cropError ? <p className="text-sm text-ink" role="alert">{cropError}</p> : null}
-            <div className="flex gap-2">
-              <GlassButton variant="secondary" className="flex-1" disabled={applyingCrop} onClick={() => setCrop(null)}>
-                Cancel
-              </GlassButton>
-              <GlassButton className="flex-1" loading={applyingCrop} onClick={() => void applyCrop()}>
-                Apply image
-              </GlassButton>
-            </div>
-          </div>
-        ) : null}
-      </Sheet>
+      <ImageCropSheet
+        crop={crop}
+        error={cropError}
+        applying={applyingCrop}
+        onChange={setCrop}
+        onCancel={() => setCrop(null)}
+        onApply={() => void applyCrop()}
+      />
       </div>
       </div>
     </Page>

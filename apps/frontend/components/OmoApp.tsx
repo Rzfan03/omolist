@@ -12,11 +12,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { FullPlayer } from "@/components/FullPlayer";
 import { MiniPlayer } from "@/components/MiniPlayer";
-import { OmoMark } from "@/components/OmoMark";
+import { OmoMark, OmoWordmark } from "@/components/OmoMark";
 import { PlaylistPicker } from "@/components/PlaylistPicker";
 import { QueueSheet } from "@/components/QueueSheet";
 import { LoadingDots, ToastHost } from "@/components/ui";
-import { AuthScreen } from "@/features/auth/AuthScreen";
+import { OnboardingFlow } from "@/features/auth/OnboardingFlow";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { LibraryScreen } from "@/features/library/LibraryScreen";
 import { LocalMusicScreen } from "@/features/library/LocalMusicScreen";
@@ -119,6 +119,9 @@ function useAppEffects() {
         return;
       }
       const state = useAppStore.getState();
+      if (state.route.name === "wrapped") {
+        return;
+      }
       if (event.key === "Escape") {
         if (state.queueOpen) {
           state.setQueueOpen(false);
@@ -170,80 +173,51 @@ function useAppEffects() {
 }
 
 function SplashScreen({ error, onRetry }: { error: string | null; onRetry: () => void }) {
-  const markRef = useRef<HTMLSpanElement | null>(null);
-  const haloRef = useRef<HTMLSpanElement | null>(null);
-  const wordRef = useRef<HTMLHeadingElement | null>(null);
+  const logoRef = useRef<HTMLImageElement | null>(null);
   const statusRef = useRef<HTMLParagraphElement | null>(null);
 
   useIsomorphicLayoutEffect(() => {
-    const mark = markRef.current;
-    const halo = haloRef.current;
-    const word = wordRef.current;
-    const status = statusRef.current;
-    if (!mark || !halo || !word || motionIsReduced()) {
+    const logo = logoRef.current;
+    if (!logo || motionIsReduced()) {
       return;
     }
     const timeline = gsap.timeline();
-    timeline
-      .fromTo(
-        halo,
-        { scale: 0.55, opacity: 0 },
-        { scale: 1.35, opacity: 0.42, duration: 0.9, ease: "power2.out" },
-        0,
-      )
-      .fromTo(
-        mark,
-        { scale: 0.72, rotate: -14, opacity: 0 },
-        { scale: 1, rotate: 0, opacity: 1, duration: 0.72, ease: "back.out(1.5)" },
-        0,
-      )
-      .fromTo(
-        word,
-        { y: 12, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.55, ease: "power3.out" },
-        0.18,
-      );
-    if (status) {
+    timeline.fromTo(
+      logo,
+      { opacity: 0, scale: 0.86, y: 12, rotate: -2.5 },
+      { opacity: 1, scale: 1, y: 0, rotate: 0, duration: 0.9, ease: "back.out(1.4)" },
+    );
+    if (statusRef.current) {
       timeline.fromTo(
-        status,
-        { y: 8, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.45, ease: "power2.out" },
-        0.34,
+        statusRef.current,
+        { opacity: 0, y: 6 },
+        { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" },
+        0.35,
       );
     }
-    const breathe = gsap.to(halo, {
-      scale: 1.6,
-      opacity: 0.2,
-      duration: 2.1,
-      repeat: -1,
-      yoyo: true,
-      ease: "sine.inOut",
-      delay: 0.9,
-    });
     return () => {
       timeline.kill();
-      breathe.kill();
+      gsap.set(logo, { clearProps: "opacity,transform" });
     };
   }, []);
 
   return (
     <main className="omo-viewport-min relative z-10 flex items-center justify-center overflow-hidden px-6 py-12">
-      <div className="flex w-full max-w-[380px] flex-col items-center text-center">
-        <div className="relative flex h-28 w-28 items-center justify-center" aria-hidden="true">
-          <span ref={haloRef} className="absolute inset-2 rounded-[36px] bg-ink/20 blur-2xl" />
-          <span
-            ref={markRef}
-            className="glass-strong relative flex h-20 w-20 items-center justify-center rounded-[26px] shadow-2xl"
-          >
-            <OmoMark className="h-10 w-10" />
-          </span>
-        </div>
-        <h1 ref={wordRef} className="mt-4 text-[30px] font-bold leading-none tracking-[-0.04em] text-ink">
-          OMO
+      <div className="flex w-full max-w-[320px] flex-col items-center text-center">
+        <h1 className="m-0 flex justify-center">
+          <img
+            ref={logoRef}
+            src="/brand/omo-logo.png"
+            alt="OMO"
+            width={670}
+            height={294}
+            draggable={false}
+            className="omo-wordmark h-auto w-[min(68vw,288px)] select-none"
+          />
         </h1>
         {error ? (
-          <div className="glass mt-6 w-full rounded-xl px-4 py-4" role="alert">
-            <p className="text-sm font-semibold text-ink">Startup problem</p>
+          <div className="glass mt-7 w-full rounded-2xl px-4 py-4" role="alert">
+            <p className="text-sm font-semibold text-ink">OMO could not start</p>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{error}</p>
             <button
               type="button"
@@ -256,13 +230,18 @@ function SplashScreen({ error, onRetry }: { error: string | null; onRetry: () =>
         ) : (
           <>
             <div
-              className="mt-7 h-[3px] w-36 overflow-hidden rounded-full bg-ink/10"
+              className="mt-8 h-[2px] w-28 overflow-hidden rounded-full bg-ink/10"
               aria-hidden="true"
             >
-              <div className="omo-splash-progress h-full w-1/2 rounded-full bg-ink/80" />
+              <div className="omo-splash-progress h-full w-2/5 rounded-full bg-ink/70" />
             </div>
-            <p ref={statusRef} className="mt-3 text-xs font-medium text-ink-secondary" role="status" aria-busy="true">
-              Preparing your library
+            <p
+              ref={statusRef}
+              className="mt-3 text-[13px] font-medium text-ink-secondary"
+              role="status"
+              aria-busy="true"
+            >
+              Setting up your music
             </p>
           </>
         )}
@@ -437,7 +416,7 @@ function RouteView({ route }: { route: Route }) {
     case "profile":
       return <ProfileScreen />;
     case "wrapped":
-      return <WrappedScreen />;
+      return null;
     case "settings":
       return <SettingsScreen />;
     case "editProfile":
@@ -496,6 +475,7 @@ export default function OmoApp() {
 
   const activeTab = useMemo(() => tabForRoute(route), [route]);
   const hasProfile = Boolean(profile);
+  const wrappedOpen = route.name === "wrapped";
 
   // Keep the outgoing route mounted while the new route enters.
   useIsomorphicLayoutEffect(() => {
@@ -633,7 +613,7 @@ export default function OmoApp() {
     return (
       <div className="omo-viewport-min relative overflow-hidden bg-bg">
         <AmbientBackground />
-        <AuthScreen />
+        <OnboardingFlow />
         <ToastHost />
       </div>
     );
@@ -644,15 +624,17 @@ export default function OmoApp() {
       <AmbientBackground />
       <div
         ref={shellRef}
+        inert={wrappedOpen ? true : undefined}
+        aria-hidden={wrappedOpen ? true : undefined}
         className="relative z-10 flex h-full min-h-0 flex-col lg:grid lg:grid-cols-[280px_minmax(0,1fr)]"
       >
         <aside className="hidden min-h-0 flex-col gap-5 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] lg:flex">
           <div className="flex items-center gap-3 px-2 pt-1">
-            <span className="glass flex h-11 w-11 items-center justify-center rounded-[16px]">
+            <span className="glass flex h-11 w-11 shrink-0 items-center justify-center rounded-[16px]">
               <OmoMark className="h-6 w-6" />
             </span>
             <div className="min-w-0">
-              <p className="text-lg font-bold leading-none tracking-[-0.03em] text-ink">OMO</p>
+              <OmoWordmark className="h-6 w-auto" />
             </div>
           </div>
           <PrimaryNav variant="sidebar" activeTab={activeTab} />
@@ -711,6 +693,7 @@ export default function OmoApp() {
           </div>
         ) : null}
       </div>
+      {wrappedOpen ? <WrappedScreen /> : null}
     </div>
   );
 }

@@ -48,8 +48,20 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 
 export const bridge = {
   profileGet: () => call<UserProfile | null>("profile_get"),
-  profileCreate: (username: string, displayName: string | null, bio: string | null) =>
-    call<UserProfile>("profile_create", { username, displayName, bio }),
+  profileCreate: (
+    username: string,
+    displayName: string | null,
+    bio: string | null,
+    avatarUri: string | null,
+    bannerUri: string | null,
+  ) =>
+    call<UserProfile>("profile_create", {
+      username,
+      displayName,
+      bio,
+      avatarUri,
+      bannerUri,
+    }),
   profileUpdate: (input: {
     username: string | null;
     displayName: string | null;

@@ -2,8 +2,8 @@
 
 import {
   faArrowLeft,
+  faArrowRightFromBracket,
   faChevronRight,
-  faCircleInfo,
   faDatabase,
   faFileShield,
   faHardDrive,
@@ -12,7 +12,8 @@ import {
   faWaveSquare,
 } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { GlassCard, IconButton, Page, SliderRow, Toggle } from "@/components/ui";
+import { useState } from "react";
+import { ConfirmDialog, GlassCard, IconButton, Page, SliderRow, Toggle } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
 import type { AppSettings } from "@/lib/types";
@@ -99,9 +100,26 @@ export function SettingsScreen() {
   const updateSettings = useAppStore((state) => state.updateSettings);
   const navigate = useAppStore((state) => state.navigate);
   const back = useAppStore((state) => state.back);
+  const resetProfile = useAppStore((state) => state.resetProfile);
+
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   function patch(partial: Partial<AppSettings>) {
     updateSettings(partial);
+  }
+
+  async function handleReset() {
+    if (resetting) {
+      return;
+    }
+    setResetting(true);
+    try {
+      await resetProfile();
+      setResetOpen(false);
+    } finally {
+      setResetting(false);
+    }
   }
 
   const blurDisabled = !settings.blurEnabled || settings.reducedTransparency;
@@ -282,14 +300,6 @@ export function SettingsScreen() {
           label="Audio effects"
           onClick={() => navigate({ name: "audioEffects" })}
         />
-        {capabilities ? (
-          <p className="flex items-start gap-2 pb-2 text-[11px] text-ink-tertiary">
-            <Icon icon={faCircleInfo} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>
-              {capabilities.engine} · Background playback: {capabilities.backgroundAudio ? "on" : "off"}
-            </span>
-          </p>
-        ) : null}
       </Section>
 
       <Section title="Data and storage">
@@ -317,6 +327,37 @@ export function SettingsScreen() {
           onClick={() => navigate({ name: "about" })}
         />
       </Section>
+
+      <section className="mb-5">
+        <h2 className="mb-1.5 px-2 text-[13px] font-semibold text-ink-secondary">Session</h2>
+        <GlassCard className="px-4 py-2">
+          <button
+            type="button"
+            onClick={() => setResetOpen(true)}
+            className="flex min-h-[60px] w-full items-center gap-3 rounded-medium py-2.5 text-left transition-colors hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full glass text-ink-secondary">
+              <Icon icon={faArrowRightFromBracket} className="h-4 w-4" />
+            </span>
+            <span className="min-w-0 flex-1 text-sm font-medium text-ink">
+              Sign out and reset
+            </span>
+          </button>
+        </GlassCard>
+        <p className="mt-2 px-2 text-[11px] leading-relaxed text-ink-tertiary">
+          Local profile only. Not secure authentication.
+        </p>
+      </section>
+
+      <ConfirmDialog
+        open={resetOpen}
+        title="Sign out and reset OMO?"
+        message="This deletes your local profile, profile images, playlists, liked songs, listening history, cached lyrics, imported local music, and saved queue from this device. This cannot be undone."
+        confirmLabel="Reset everything"
+        loading={resetting}
+        onConfirm={() => void handleReset()}
+        onCancel={() => setResetOpen(false)}
+      />
     </Page>
   );
 }

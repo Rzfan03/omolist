@@ -11,11 +11,45 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { faHeart } from "@fortawesome/free-regular-svg-icons";
 import { useState } from "react";
-import { MediaArtwork, Sheet } from "@/components/ui";
+import { MediaArtwork, Sheet, Skeleton } from "@/components/ui";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
 import type { Song } from "@/lib/types";
 import { cn, formatDuration } from "@/lib/utils";
+
+export function SongRowSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("flex min-h-[60px] items-center gap-3 px-2.5 py-1", className)}
+    >
+      <Skeleton className="h-11 w-11 shrink-0 rounded-[12px]" />
+      <div className="min-w-0 flex-1">
+        <Skeleton className="h-3.5 w-2/5 rounded-full" />
+        <Skeleton className="mt-2 h-2.5 w-1/4 rounded-full" />
+      </div>
+    </div>
+  );
+}
+
+export function SongListSkeleton({
+  rows = 5,
+  className,
+}: {
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("glass divide-y divide-line overflow-hidden rounded-large", className)}
+    >
+      {Array.from({ length: rows }).map((_, index) => (
+        <SongRowSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
 
 export function SongRow({
   song,

@@ -15,9 +15,11 @@ pub fn profile_create(
     username: String,
     display_name: Option<String>,
     bio: Option<String>,
+    avatar_uri: Option<String>,
+    banner_uri: Option<String>,
 ) -> Result<UserProfile, String> {
     let conn = lock_db(&state)?;
-    profile::create_profile(&conn, &username, display_name, bio)
+    profile::create_profile(&conn, &username, display_name, bio, avatar_uri, banner_uri)
 }
 
 #[tauri::command]

@@ -149,6 +149,10 @@ CREATE TABLE IF NOT EXISTS wrapped_statistics (
 );
 "#;
 
+const MIGRATION_2: &str = r#"
+DELETE FROM lyrics;
+"#;
+
 pub fn now_ms() -> i64 {
     use std::time::{SystemTime, UNIX_EPOCH};
     SystemTime::now()
@@ -174,6 +178,20 @@ pub fn init(path: &Path) -> Result<Connection, rusqlite::Error> {
     if applied.is_none() {
         conn.execute(
             "INSERT INTO schema_migrations(version, applied_at) VALUES (1, ?1)",
+            params![now_ms()],
+        )?;
+    }
+    let applied_v2: Option<i64> = conn
+        .query_row(
+            "SELECT version FROM schema_migrations WHERE version = 2",
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+    if applied_v2.is_none() {
+        conn.execute_batch(MIGRATION_2)?;
+        conn.execute(
+            "INSERT INTO schema_migrations(version, applied_at) VALUES (2, ?1)",
             params![now_ms()],
         )?;
     }

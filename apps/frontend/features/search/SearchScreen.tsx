@@ -11,8 +11,8 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { EmptyState, ErrorState, GlassList, LoadingState, MediaArtwork, Page, ScreenHeader, SegmentedTabs } from "@/components/ui";
-import { SongRow } from "@/components/SongRow";
+import { EmptyState, ErrorState, GlassList, MediaArtwork, Page, ScreenHeader, SegmentedTabs, Skeleton } from "@/components/ui";
+import { SongListSkeleton, SongRow } from "@/components/SongRow";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
@@ -41,6 +41,72 @@ const FILTER_LABELS: Record<SearchFilter, string> = {
   artists: "artists",
   playlists: "playlists",
 };
+
+function SearchSectionTitleSkeleton({ className }: { className: string }) {
+  return (
+    <div className="mb-1.5 px-1" aria-hidden="true">
+      <Skeleton className={cn("h-4 rounded-full", className)} />
+    </div>
+  );
+}
+
+function SearchOtherRowsSkeleton({
+  rows = 4,
+  roundArtwork = false,
+}: {
+  rows?: number;
+  roundArtwork?: boolean;
+}) {
+  return (
+    <div aria-hidden="true" className="glass divide-y divide-line overflow-hidden rounded-large">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="flex min-h-[64px] items-center gap-3 px-2.5 py-1.5">
+          <Skeleton
+            className={cn(
+              "h-12 w-12 shrink-0",
+              roundArtwork ? "rounded-full" : "rounded-[12px]",
+            )}
+          />
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-3.5 w-2/5 rounded-full" />
+            <Skeleton className="mt-2 h-2.5 w-1/4 rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SearchResultsSkeleton({ filter }: { filter: SearchFilter }) {
+  if (filter === "songs") {
+    return (
+      <section aria-hidden="true">
+        <SearchSectionTitleSkeleton className="w-14" />
+        <SongListSkeleton rows={5} />
+      </section>
+    );
+  }
+  if (filter !== "all") {
+    return (
+      <section aria-hidden="true">
+        <SearchSectionTitleSkeleton className="w-16" />
+        <SearchOtherRowsSkeleton rows={5} roundArtwork={filter === "artists"} />
+      </section>
+    );
+  }
+  return (
+    <>
+      <section aria-hidden="true">
+        <SearchSectionTitleSkeleton className="w-14" />
+        <SongListSkeleton rows={3} />
+      </section>
+      <section aria-hidden="true">
+        <SearchSectionTitleSkeleton className="w-24" />
+        <SearchOtherRowsSkeleton rows={2} />
+      </section>
+    </>
+  );
+}
 
 export function SearchScreen({ initialQuery = "" }: { initialQuery?: string }) {
   const navigate = useAppStore((state) => state.navigate);
@@ -113,7 +179,14 @@ export function SearchScreen({ initialQuery = "" }: { initialQuery?: string }) {
     () => items.filter((item) => item.kind === "song").map((item) => parseCatalogSong(item)),
     [items],
   );
-  const others = useMemo(() => items.filter((item) => item.kind !== "song"), [items]);
+  const videos = useMemo(
+    () => items.filter((item) => item.kind === "video").map((item) => parseCatalogSong(item)),
+    [items],
+  );
+  const others = useMemo(
+    () => items.filter((item) => item.kind !== "song" && item.kind !== "video"),
+    [items],
+  );
 
   function runSearch(value: string) {
     const trimmed = value.trim();
@@ -279,7 +352,10 @@ export function SearchScreen({ initialQuery = "" }: { initialQuery?: string }) {
           </section>
         </div>
       ) : loading ? (
-        <LoadingState label="Searching" rows={5} />
+        <div className="space-y-6 pb-2" role="status" aria-live="polite">
+          <span className="sr-only">Searching</span>
+          <SearchResultsSkeleton filter={filter} />
+        </div>
       ) : error ? (
         <ErrorState message={error} onRetry={() => setRevision((value) => value + 1)} />
       ) : items.length === 0 && submittedQuery ? (
@@ -305,6 +381,23 @@ export function SearchScreen({ initialQuery = "" }: { initialQuery?: string }) {
                     showArtwork
                     className=""
                     onPlay={() => playContext(songs, index)}
+                  />
+                ))}
+              </GlassList>
+            </section>
+          ) : null}
+
+          {videos.length > 0 ? (
+            <section>
+              <h2 className="mb-1.5 px-1 text-[15px] font-semibold text-ink">Videos</h2>
+              <GlassList className="px-1 py-1">
+                {videos.map((song, index) => (
+                  <SongRow
+                    key={song.id}
+                    song={song}
+                    showArtwork
+                    className=""
+                    onPlay={() => playContext(videos, index)}
                   />
                 ))}
               </GlassList>

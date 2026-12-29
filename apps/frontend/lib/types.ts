@@ -2,7 +2,7 @@ export type ThemeMode = "dark" | "light" | "system";
 export type RepeatMode = "off" | "one" | "all";
 export type WrappedTheme = "ink" | "paper";
 export type SearchFilter = "all" | "songs" | "albums" | "artists" | "playlists";
-export type CatalogKind = "song" | "album" | "artist" | "playlist";
+export type CatalogKind = "song" | "video" | "album" | "artist" | "playlist";
 
 export interface UserProfile {
   id: number;
@@ -159,6 +159,7 @@ export interface AppSettings {
   lyricsAnimationIntensity: number;
   lyricsActivePosition: number;
   wrappedTheme: WrappedTheme;
+  preferredGenres: string[];
   homeOrder: HomeSectionKey[];
   homeHidden: HomeSectionKey[];
   equalizerEnabled: boolean;
@@ -204,6 +205,7 @@ export interface StreamInfo {
   localPath: string | null;
   mimeType: string | null;
   expiresAt: number | null;
+  track?: Song | null;
 }
 
 export interface LyricsData {

@@ -9,12 +9,34 @@ import {
   faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
-import { ConfirmDialog, ErrorState, GlassButton, GlassCard, IconButton, LoadingState, Page } from "@/components/ui";
+import { ConfirmDialog, ErrorState, GlassButton, GlassCard, IconButton, Page, Skeleton } from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
 import { useAppStore } from "@/lib/store";
 import type { StorageSummary } from "@/lib/types";
 import { formatBytes, safeError } from "@/lib/utils";
+
+function StorageSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Reading storage</span>
+      <div aria-hidden="true" className="glass-strong mb-4 rounded-large p-4">
+        <Skeleton className="h-3 w-24 rounded-full" />
+        <Skeleton className="mt-1.5 h-8 w-36 rounded-full" />
+      </div>
+      <div aria-hidden="true" className="glass mb-4 divide-y divide-line rounded-large px-4 py-1">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div key={index} className="flex items-center py-3">
+            <Skeleton className="h-3.5 w-24 rounded-full" />
+          </div>
+        ))}
+      </div>
+      <div aria-hidden="true">
+        <Skeleton className="h-12 w-full rounded-full" />
+      </div>
+    </div>
+  );
+}
 
 export function StorageScreen() {
   const back = useAppStore((state) => state.back);
@@ -88,7 +110,7 @@ export function StorageScreen() {
       </div>
 
       {loading && !summary ? (
-        <LoadingState label="Reading storage" rows={4} />
+        <StorageSkeleton />
       ) : error ? (
         <ErrorState message={error} onRetry={() => setRevision((value) => value + 1)} />
       ) : summary ? (

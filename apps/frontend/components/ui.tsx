@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -29,7 +30,7 @@ import {
   useMotionReveal,
 } from "@/lib/motion";
 import { useAppStore, type ToastMessage } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { artworkCandidates, cn } from "@/lib/utils";
 
 export function Page({
   children,
@@ -369,7 +370,7 @@ export function ScreenHeader({
   return (
     <header ref={ref} className={cn("mb-5 flex items-end justify-between gap-3", className)}>
       <div className="min-w-0">
-        {eyebrow ? <p className="mb-1 truncate text-[13px] font-medium text-ink-secondary">{eyebrow}</p> : null}
+        {eyebrow ? <p className="mb-1 truncate text-lg font-medium text-ink-secondary">{eyebrow}</p> : null}
         <h1 className="truncate text-[32px] font-bold leading-none tracking-[-0.03em] text-ink">{title}</h1>
       </div>
       {action ? <div className="flex shrink-0 items-center gap-2 pb-0.5">{action}</div> : null}
@@ -469,8 +470,8 @@ export function EmptyState({
   );
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn("omo-skeleton block", className)} />;
+export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <span aria-hidden="true" className={cn("omo-skeleton block", className)} style={style} />;
 }
 
 export function LoadingDots({ className, label }: { className?: string; label?: string }) {
@@ -485,60 +486,6 @@ export function LoadingDots({ className, label }: { className?: string; label?: 
       <span />
       <span />
     </span>
-  );
-}
-
-export function SkeletonRows({
-  rows = 4,
-  className,
-  artwork = true,
-}: {
-  rows?: number;
-  className?: string;
-  artwork?: boolean;
-}) {
-  return (
-    <div className={cn("glass space-y-1 rounded-large p-2", className)} aria-hidden="true">
-      {Array.from({ length: rows }).map((_, index) => (
-        <div key={index} className="flex min-h-[60px] items-center gap-3 px-1.5 py-1">
-          {artwork ? <Skeleton className="h-11 w-11 shrink-0 rounded-[12px]" /> : null}
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-3.5 w-1/2" />
-            <Skeleton className="h-3 w-1/3" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function SkeletonCards({ count = 4, className }: { count?: number; className?: string }) {
-  return (
-    <div
-      className={cn("grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 xl:grid-cols-4", className)}
-      aria-hidden="true"
-    >
-      {Array.from({ length: count }).map((_, index) => (
-        <div key={index}>
-          <Skeleton className="aspect-square w-full rounded-large" />
-          <Skeleton className="mt-2.5 h-3.5 w-4/5" />
-          <Skeleton className="mt-2 h-3 w-3/5" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function LoadingState({ label = "Loading", rows = 3 }: { label?: string; rows?: number }) {
-  return (
-    <div className="space-y-3 py-2" role="status" aria-live="polite">
-      <span className="sr-only">{label}</span>
-      <SkeletonRows rows={rows} />
-      <div className="flex items-center justify-center gap-2 text-xs text-ink-tertiary" aria-hidden="true">
-        <LoadingDots />
-        <span>{label}</span>
-      </div>
-    </div>
   );
 }
 
@@ -571,24 +518,54 @@ export function ErrorState({
   );
 }
 
+function useArtworkSource(src: string | null | undefined) {
+  const key = (src ?? "").trim();
+  const candidates = artworkCandidates(key);
+  const [state, setState] = useState({ key, attempt: 0 });
+
+  useEffect(() => {
+    setState((previous) =>
+      previous.key === key && previous.attempt === 0 ? previous : { key, attempt: 0 },
+    );
+  }, [key]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const retry = () => setState({ key, attempt: 0 });
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [key]);
+
+  const baseAttempt = state.key === key ? state.attempt : 0;
+  const attempt = Math.min(baseAttempt, candidates.length);
+  const current = attempt < candidates.length ? candidates[attempt] : null;
+  const handleError = () => {
+    setState((previous) => {
+      const nextAttempt = (previous.key === key ? previous.attempt : 0) + 1;
+      return { key, attempt: Math.min(nextAttempt, candidates.length) };
+    });
+  };
+  return { current, handleError };
+}
+
 export function Artwork({
   src,
   alt,
   className,
   icon = faMusic,
+  iconClassName,
   priority = false,
 }: {
   src?: string | null;
   alt: string;
   className?: string;
   icon?: IconDefinition;
+  iconClassName?: string;
   priority?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
-  const showImage = Boolean(src) && !failed;
+  const { current, handleError } = useArtworkSource(src);
   return (
     <div
       className={cn(
@@ -596,21 +573,27 @@ export function Artwork({
         className,
       )}
     >
-      {showImage ? (
+      <Icon
+        icon={icon}
+        className={cn(
+          "h-1/3 w-1/3 max-h-8 max-w-8 min-h-4 min-w-4 text-ink-tertiary",
+          iconClassName,
+        )}
+      />
+      {current ? (
         <img
-          src={src ?? undefined}
+          key={current}
+          src={current}
           alt={alt}
           width={640}
           height={640}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : undefined}
           decoding="async"
-          className="h-full w-full object-cover"
-          onError={() => setFailed(true)}
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={handleError}
         />
-      ) : (
-        <Icon icon={icon} className="h-1/3 w-1/3 max-h-8 max-w-8 min-h-4 min-w-4 text-ink-tertiary" />
-      )}
+      ) : null}
     </div>
   );
 }
@@ -618,46 +601,80 @@ export function Artwork({
 const mediaCache = new Map<string, string>();
 
 export function useMediaUrl(path: string | null | undefined): string | null {
-  const direct = path && (path.startsWith("data:") || path.startsWith("http") || path.startsWith("blob:")) ? path : null;
-  const [url, setUrl] = useState<string | null>(() => {
-    if (!path) {
+  const trimmed = path?.trim() ?? "";
+  const direct = !trimmed
+    ? null
+    : trimmed.startsWith("data:") ||
+        trimmed.startsWith("blob:") ||
+        /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : null;
+  const [resolved, setResolved] = useState<{ path: string; url: string | null } | null>(() => {
+    if (!trimmed) {
       return null;
     }
-    return direct ?? mediaCache.get(path) ?? null;
+    if (direct) {
+      return { path: trimmed, url: direct };
+    }
+    const cached = mediaCache.get(trimmed);
+    return cached ? { path: trimmed, url: cached } : null;
   });
+
   useEffect(() => {
-    if (!path) {
-      setUrl(null);
+    if (!trimmed) {
+      setResolved(null);
       return;
     }
     if (direct) {
-      setUrl(direct);
+      setResolved((previous) =>
+        previous?.path === trimmed && previous.url === direct
+          ? previous
+          : { path: trimmed, url: direct },
+      );
       return;
     }
-    const cached = mediaCache.get(path);
+    const cached = mediaCache.get(trimmed);
     if (cached) {
-      setUrl(cached);
+      setResolved((previous) =>
+        previous?.path === trimmed && previous.url === cached
+          ? previous
+          : { path: trimmed, url: cached },
+      );
       return;
     }
-    let active = true;
+    let cancelled = false;
+    setResolved((previous) =>
+      previous?.path === trimmed ? previous : { path: trimmed, url: null },
+    );
     bridge
-      .mediaRead(path)
+      .mediaRead(trimmed)
       .then((data) => {
-        mediaCache.set(path, data);
-        if (active) {
-          setUrl(data);
+        if (cancelled) {
+          return;
         }
+        mediaCache.set(trimmed, data);
+        setResolved({ path: trimmed, url: data });
       })
       .catch(() => {
-        if (active) {
-          setUrl(null);
+        if (!cancelled) {
+          setResolved({ path: trimmed, url: null });
         }
       });
     return () => {
-      active = false;
+      cancelled = true;
     };
-  }, [path, direct]);
-  return url;
+  }, [trimmed, direct]);
+
+  if (!trimmed) {
+    return null;
+  }
+  if (direct) {
+    return direct;
+  }
+  if (resolved?.path === trimmed) {
+    return resolved.url;
+  }
+  return mediaCache.get(trimmed) ?? null;
 }
 
 export function MediaArtwork({
@@ -665,16 +682,27 @@ export function MediaArtwork({
   alt,
   className,
   icon,
+  iconClassName,
   priority = false,
 }: {
   path?: string | null;
   alt: string;
   className?: string;
   icon?: IconDefinition;
+  iconClassName?: string;
   priority?: boolean;
 }) {
   const url = useMediaUrl(path);
-  return <Artwork src={url} alt={alt} className={className} icon={icon} priority={priority} />;
+  return (
+    <Artwork
+      src={url}
+      alt={alt}
+      className={className}
+      icon={icon}
+      iconClassName={iconClassName}
+      priority={priority}
+    />
+  );
 }
 
 export function Avatar({
@@ -687,6 +715,7 @@ export function Avatar({
   className?: string;
 }) {
   const url = useMediaUrl(path);
+  const { current, handleError } = useArtworkSource(url);
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -698,15 +727,22 @@ export function Avatar({
       role="img"
       aria-label={`${name} avatar`}
       className={cn(
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/10 shadow-sm text-[11px] font-bold text-ink",
+        "relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/10 shadow-sm text-[11px] font-bold text-ink",
         className,
       )}
     >
-      {url ? (
-        <img src={url} alt="" width={64} height={64} className="h-full w-full object-cover" />
-      ) : (
-        <span aria-hidden="true">{initials || "?"}</span>
-      )}
+      <span aria-hidden="true">{initials || "?"}</span>
+      {current ? (
+        <img
+          key={current}
+          src={current}
+          alt=""
+          width={64}
+          height={64}
+          className="absolute inset-0 h-full w-full object-cover"
+          onError={handleError}
+        />
+      ) : null}
     </span>
   );
 }
@@ -984,8 +1020,9 @@ export function ToastHost() {
   }, [toasts]);
 
   useEffect(() => {
+    const timers = timersRef.current;
     return () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      timers.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 

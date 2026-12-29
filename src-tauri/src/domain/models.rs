@@ -241,6 +241,8 @@ pub struct AppSettings {
     pub lyrics_active_position: f64,
     #[serde(default = "default_wrapped_theme")]
     pub wrapped_theme: String,
+    #[serde(default)]
+    pub preferred_genres: Vec<String>,
     #[serde(default = "default_home_order")]
     pub home_order: Vec<String>,
     #[serde(default)]
@@ -332,6 +334,7 @@ impl Default for AppSettings {
             lyrics_animation_intensity: default_lyrics_intensity(),
             lyrics_active_position: default_lyrics_position(),
             wrapped_theme: default_wrapped_theme(),
+            preferred_genres: vec![],
             home_order: default_home_order(),
             home_hidden: vec![],
             equalizer_enabled: false,
@@ -375,6 +378,11 @@ impl AppSettings {
         }
         self.home_hidden
             .retain(|key| valid_home.contains(&key.as_str()));
+        let valid_genres = ["rock", "pop", "jazz", "classical", "electronic", "hip-hop"];
+        let mut seen_genres = std::collections::HashSet::new();
+        self.preferred_genres.retain(|genre| {
+            valid_genres.contains(&genre.as_str()) && seen_genres.insert(genre.clone())
+        });
         self.equalizer_gains.truncate(5);
         while self.equalizer_gains.len() < 5 {
             self.equalizer_gains.push(0.0);
@@ -424,6 +432,8 @@ pub struct StreamInfo {
     pub local_path: Option<String>,
     pub mime_type: Option<String>,
     pub expires_at: Option<i64>,
+    #[serde(default)]
+    pub track: Option<Song>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

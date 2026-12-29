@@ -3,14 +3,13 @@
 import { faArrowLeft, faPlay } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
 import { CatalogCard } from "@/components/cards";
-import { SongRow } from "@/components/SongRow";
+import { SongListSkeleton, SongRow } from "@/components/SongRow";
 import {
   EmptyState,
   ErrorState,
   GlassButton,
   GlassList,
   IconButton,
-  LoadingState,
   MediaArtwork,
   Page,
   SectionHeader,
@@ -71,24 +70,43 @@ function DetailHeader({
 
 function DetailLoading({ label, kind }: { label: string; kind: string }) {
   const back = useAppStore((state) => state.back);
+  const isArtist = kind === "Artist";
   return (
     <Page width="narrow">
-      <div className="mb-3 flex items-center gap-2">
-        <IconButton icon={faArrowLeft} label="Back" onClick={back} />
-        <span className="text-sm font-semibold text-ink-secondary">{kind}</span>
-      </div>
-      <div
-        className="glass-strong mb-5 flex items-center gap-4 rounded-[28px] p-4 sm:gap-6 sm:p-6"
-        aria-hidden="true"
-      >
-        <Skeleton className="h-28 w-28 shrink-0 rounded-[18px] sm:h-36 sm:w-36 sm:rounded-[24px]" />
-        <div className="min-w-0 flex-1 space-y-3">
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-3.5 w-1/2" />
-          <Skeleton className="h-3.5 w-1/3" />
+      <span className="sr-only" role="status" aria-live="polite">
+        {label}
+      </span>
+      <div className="mb-5">
+        <div className="mb-3 flex items-center gap-2">
+          <IconButton icon={faArrowLeft} label="Back" onClick={back} />
+          <span className="text-sm font-semibold text-ink-secondary">{kind}</span>
+        </div>
+        <div className="glass-strong overflow-hidden rounded-[28px] p-4 sm:p-6" aria-hidden="true">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Skeleton
+              className={cn(
+                "h-28 w-28 shrink-0 sm:h-36 sm:w-36 lg:h-40 lg:w-40",
+                isArtist ? "rounded-full" : "rounded-[18px] sm:rounded-[24px]",
+              )}
+            />
+            <div className="min-w-0 flex-1">
+              <Skeleton className="h-6 w-3/4 rounded-full sm:h-7 lg:h-8" />
+              <Skeleton className="mt-2.5 h-3.5 w-2/5 rounded-full" />
+            </div>
+          </div>
         </div>
       </div>
-      <LoadingState label={label} rows={6} />
+      {isArtist ? (
+        <section className="mb-6" aria-hidden="true">
+          <Skeleton className="mb-3 h-5 w-28 rounded-full" />
+          <SongListSkeleton rows={6} />
+        </section>
+      ) : (
+        <div aria-hidden="true">
+          <Skeleton className="mb-4 h-12 w-full rounded-full sm:w-[180px]" />
+          <SongListSkeleton rows={6} />
+        </div>
+      )}
     </Page>
   );
 }

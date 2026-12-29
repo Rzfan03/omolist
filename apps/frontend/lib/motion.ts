@@ -95,17 +95,15 @@ export function useMotionReveal<T extends HTMLElement>(
       return;
     }
     gsap.set(element, { opacity: 0, x, y, scale });
-    if (typeof IntersectionObserver === "undefined") {
+    const revealNow = () => {
+      if (shownRef.current) {
+        return;
+      }
       shownRef.current = true;
-      gsap.to(element, {
-        opacity: 1,
-        x: 0,
-        y: 0,
-        scale: 1,
-        duration: 0.5,
-        ease: "power3.out",
-        clearProps: "opacity,transform",
-      });
+      scheduleReveal(element);
+    };
+    if (typeof IntersectionObserver === "undefined") {
+      revealNow();
       return;
     }
     const observer = new IntersectionObserver(
@@ -114,13 +112,17 @@ export function useMotionReveal<T extends HTMLElement>(
           return;
         }
         observer.disconnect();
-        shownRef.current = true;
-        scheduleReveal(element);
+        revealNow();
       },
       { rootMargin: "0px 0px -6% 0px", threshold: 0.01 },
     );
     observer.observe(element);
+    const fallbackTimer = window.setTimeout(() => {
+      observer.disconnect();
+      revealNow();
+    }, 1200);
     return () => {
+      window.clearTimeout(fallbackTimer);
       observer.disconnect();
     };
   }, [reduced, x, y, scale]);

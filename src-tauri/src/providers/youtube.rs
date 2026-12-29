@@ -5,6 +5,7 @@ use crate::domain::models::{
 use reqwest::Client;
 use serde_json::{json, Value};
 use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
 
 const USER_AGENT: &str = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Mobile Safari/537.36";
 
@@ -43,23 +44,121 @@ fn context(client_name: &str) -> Value {
     }
 }
 
-async fn post(client: &Client, url: &str, body: Value) -> Result<Value, String> {
+fn visitor_store() -> &'static Mutex<Option<String>> {
+    static STORE: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+    STORE.get_or_init(|| Mutex::new(None))
+}
+
+fn remember_visitor(response: &Value) {
+    if let Some(visitor) = response
+        .pointer("/responseContext/visitorData")
+        .and_then(|v| v.as_str())
+        .filter(|v| !v.is_empty())
+    {
+        if let Ok(mut slot) = visitor_store().lock() {
+            *slot = Some(visitor.to_string());
+        }
+    }
+}
+
+fn cached_visitor() -> Option<String> {
+    visitor_store().lock().ok().and_then(|slot| slot.clone())
+}
+
+fn reset_visitor() {
+    if let Ok(mut slot) = visitor_store().lock() {
+        *slot = None;
+    }
+}
+
+fn with_visitor(mut body: Value, visitor: Option<&str>) -> Value {
+    let Some(visitor) = visitor else {
+        return body;
+    };
+    if let Some(client) = body
+        .get_mut("context")
+        .and_then(|context| context.get_mut("client"))
+        .and_then(Value::as_object_mut)
+    {
+        client.insert("visitorData".into(), json!(visitor));
+    }
+    body
+}
+
+fn visitor_request(
+    request: reqwest::RequestBuilder,
+    visitor: Option<&str>,
+) -> reqwest::RequestBuilder {
+    let Some(visitor) = visitor else {
+        return request;
+    };
+    request
+        .header("X-Goog-Visitor-Id", visitor)
+        .header("Cookie", format!("VISITOR_INFO1_LIVE={visitor}"))
+}
+
+async fn fetch_visitor(client: &Client) -> Option<String> {
+    let body = json!({
+        "context": context("WEB_REMIX"),
+        "browseId": "FEmusic_home",
+    });
     let response = client
-        .post(url)
+        .post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false")
         .header("User-Agent", USER_AGENT)
         .header("Content-Type", "application/json")
         .header("Origin", "https://music.youtube.com")
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("Network request failed: {e}"))?;
-    let status = response.status();
-    let text = response.text().await.map_err(|e| e.to_string())?;
-    if !status.is_success() {
-        return Err(format!("YouTube Music returned HTTP {status}."));
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
     }
-    serde_json::from_str(&text)
-        .map_err(|_| "YouTube Music returned an unexpected response.".to_string())
+    let value: Value = response.json().await.ok()?;
+    remember_visitor(&value);
+    cached_visitor()
+}
+
+async fn ensure_visitor(client: &Client) -> Option<String> {
+    if let Some(visitor) = cached_visitor() {
+        return Some(visitor);
+    }
+    fetch_visitor(client).await
+}
+
+async fn post(client: &Client, url: &str, body: Value) -> Result<Value, String> {
+    let mut refreshed = false;
+    loop {
+        let visitor = ensure_visitor(client).await;
+        let request_body = with_visitor(body.clone(), visitor.as_deref());
+        let request = visitor_request(
+            client
+                .post(url)
+                .header("User-Agent", USER_AGENT)
+                .header("Content-Type", "application/json")
+                .header("Origin", "https://music.youtube.com"),
+            visitor.as_deref(),
+        )
+        .json(&request_body);
+        let response = request
+            .send()
+            .await
+            .map_err(|e| format!("Network request failed: {e}"))?;
+        let status = response.status();
+        if status == reqwest::StatusCode::FORBIDDEN && !refreshed {
+            reset_visitor();
+            refreshed = true;
+            continue;
+        }
+        let text = response.text().await.map_err(|e| e.to_string())?;
+        if !status.is_success() {
+            return Err(format!("YouTube Music returned HTTP {status}."));
+        }
+        let value: Value = serde_json::from_str(&text)
+            .map_err(|_| "YouTube Music returned an unexpected response.".to_string())?;
+        remember_visitor(&value);
+        return Ok(value);
+    }
 }
 
 fn runs_text(value: &Value) -> Option<String> {
@@ -116,6 +215,31 @@ fn walk(value: &Value, key: &str, out: &mut Vec<Value>) {
     }
 }
 
+fn normalize_thumbnail_url(url: &str) -> String {
+    let trimmed = url.trim();
+    let is_ytimg = trimmed.contains("://i.ytimg.com/")
+        || trimmed.contains("://img.youtube.com/")
+        || trimmed.contains("://s.ytimg.com/");
+    if !is_ytimg {
+        return trimmed.to_string();
+    }
+    let Some((base, query)) = trimmed.split_once('?') else {
+        return trimmed.to_string();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|part| {
+            let key = part.split('=').next().unwrap_or("");
+            !part.is_empty() && key != "sqp" && key != "rs"
+        })
+        .collect();
+    if kept.is_empty() {
+        base.to_string()
+    } else {
+        format!("{base}?{}", kept.join("&"))
+    }
+}
+
 fn thumbnail_url(container: &Value) -> Option<String> {
     let thumbs = container
         .pointer("/thumbnail/musicThumbnailRenderer/thumbnail/thumbnails")
@@ -123,17 +247,20 @@ fn thumbnail_url(container: &Value) -> Option<String> {
             container.pointer("/thumbnailRenderer/musicThumbnailRenderer/thumbnail/thumbnails")
         })
         .or_else(|| container.pointer("/thumbnail/thumbnails"))
+        .or_else(|| find_first_by_key(container, "thumbnails"))
         .and_then(|v| v.as_array())?;
     thumbs
         .iter()
         .filter_map(|t| t.get("url").and_then(|u| u.as_str()))
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .map(normalize_thumbnail_url)
         .next_back()
-        .map(|s| s.to_string())
 }
 
 fn parse_duration_ms(text: &str) -> Option<i64> {
     let parts: Vec<&str> = text.trim().split(':').collect();
-    if parts.is_empty() || parts.len() > 3 {
+    if parts.len() < 2 || parts.len() > 3 {
         return None;
     }
     let mut seconds: i64 = 0;
@@ -142,18 +269,6 @@ fn parse_duration_ms(text: &str) -> Option<i64> {
         seconds = seconds * 60 + value;
     }
     Some(seconds * 1000)
-}
-
-fn find_duration_in_text(text: &str) -> Option<i64> {
-    for token in text.split(['•', '·', '|', ' ', ',']) {
-        let token = token.trim();
-        if token.contains(':') && token.chars().all(|c| c.is_ascii_digit() || c == ':') {
-            if let Some(ms) = parse_duration_ms(token) {
-                return Some(ms);
-            }
-        }
-    }
-    None
 }
 
 fn endpoint_kind_and_id(
@@ -176,8 +291,17 @@ fn endpoint_kind_and_id(
         .pointer("/watchEndpoint/videoId")
         .and_then(|v| v.as_str())
     {
+        let video_type = endpoint
+            .pointer(
+                "/watchEndpoint/watchEndpointMusicSupportedConfigs/watchEndpointMusicConfig/musicVideoType",
+            )
+            .and_then(|v| v.as_str());
+        let kind = match video_type {
+            Some(value) if value != "MUSIC_VIDEO_TYPE_ATV" => "video",
+            _ => "song",
+        };
         return (
-            "song".into(),
+            kind.into(),
             Some(video_id.to_string()),
             video_id.to_string(),
         );
@@ -208,6 +332,55 @@ fn endpoint_kind_and_id(
     ("playlist".into(), None, String::new())
 }
 
+fn is_metadata_label(text: &str) -> bool {
+    matches!(
+        text.trim().to_ascii_lowercase().as_str(),
+        "song"
+            | "video"
+            | "album"
+            | "single"
+            | "ep"
+            | "playlist"
+            | "artist"
+            | "profile"
+            | "podcast"
+            | "episode"
+            | "mix"
+            | "live"
+            | "audiobook"
+            | "podcast episode"
+            | "explicit"
+    )
+}
+
+fn is_metric_text(text: &str) -> bool {
+    let lower = text.trim().to_ascii_lowercase();
+    let suffixes = [
+        " plays",
+        " play",
+        " views",
+        " view",
+        " subscribers",
+        " subscriber",
+        " monthly audience",
+        " listeners",
+        " songs",
+        " song",
+        " likes",
+        " episodes",
+        " episode",
+        " followers",
+    ];
+    suffixes.iter().any(|suffix| lower.ends_with(suffix))
+}
+
+fn split_metadata_segments(text: &str) -> Vec<String> {
+    text.split(['•', '·', '|'])
+        .map(|part| part.trim().to_string())
+        .filter(|part| !part.is_empty())
+        .collect()
+}
+
 fn parse_item(renderer: &Value) -> Option<CatalogItem> {
     let title_container = renderer
         .pointer("/flexColumns/0/musicResponsiveListItemFlexColumnRenderer/text")
@@ -217,44 +390,45 @@ fn parse_item(renderer: &Value) -> Option<CatalogItem> {
         })?;
     let title = runs_text(title_container)?;
 
-    let mut subtitle_parts: Vec<String> = Vec::new();
+    let mut raw_segments: Vec<String> = Vec::new();
     if let Some(flex) = renderer.get("flexColumns").and_then(|f| f.as_array()) {
         for column in flex.iter().skip(1) {
             if let Some(text) = column
                 .pointer("/musicResponsiveListItemFlexColumnRenderer/text")
                 .and_then(runs_text)
             {
-                if !text.is_empty() {
-                    subtitle_parts.push(text);
-                }
+                raw_segments.extend(split_metadata_segments(&text));
             }
         }
     }
-    if subtitle_parts.is_empty() {
+    if raw_segments.is_empty() {
         if let Some(sub) = renderer.get("subtitle").and_then(runs_text) {
-            subtitle_parts.push(sub);
+            raw_segments.extend(split_metadata_segments(&sub));
         }
     }
-    let full_subtitle = subtitle_parts.join(" · ");
     let (kind, id, _) = endpoint_kind_and_id(renderer, Some(title_container));
     let id = id.filter(|s| !s.is_empty())?;
 
-    let duration_ms = renderer
+    let mut duration_ms = renderer
         .pointer("/fixedColumns/0/musicResponsiveListItemFixedColumnRenderer/text")
         .and_then(runs_text)
-        .and_then(|t| parse_duration_ms(&t))
-        .or_else(|| find_duration_in_text(&full_subtitle));
-
-    let subtitle = if kind == "song" {
-        full_subtitle
-            .split('•')
-            .map(|part| part.trim().to_string())
-            .filter(|part| !part.is_empty() && find_duration_in_text(part).is_none())
-            .collect::<Vec<_>>()
-            .join(" · ")
-    } else {
-        full_subtitle.trim().to_string()
-    };
+        .and_then(|t| parse_duration_ms(&t));
+    let mut metadata: Vec<String> = Vec::new();
+    for segment in raw_segments {
+        if is_metadata_label(&segment) || is_metric_text(&segment) {
+            continue;
+        }
+        if segment.contains(':') {
+            if let Some(ms) = parse_duration_ms(&segment) {
+                if duration_ms.is_none() {
+                    duration_ms = Some(ms);
+                }
+                continue;
+            }
+        }
+        metadata.push(segment);
+    }
+    let subtitle = metadata.join(" · ");
 
     Some(CatalogItem {
         kind,
@@ -292,6 +466,14 @@ fn parse_items(response: &Value) -> Vec<CatalogItem> {
     items
 }
 
+fn sort_search_items(items: &mut [CatalogItem]) {
+    items.sort_by_key(|item| match item.kind.as_str() {
+        "song" => 0,
+        "video" => 1,
+        _ => 2,
+    });
+}
+
 pub async fn search(
     client: &Client,
     query: &str,
@@ -321,6 +503,7 @@ pub async fn search(
             items.retain(|item| item.kind == wanted);
         }
     }
+    sort_search_items(&mut items);
     Ok(SearchResults {
         items,
         continuation: None,
@@ -365,6 +548,7 @@ fn header_value(response: &Value) -> Option<Value> {
         "musicDetailHeaderRenderer",
         "musicEditablePlaylistDetailHeaderRenderer",
         "musicVisualHeaderRenderer",
+        "musicImmersiveHeaderRenderer",
     ] {
         if let Some(found) = find_first_by_key(response, key) {
             return Some(found.clone());
@@ -404,22 +588,15 @@ fn song_from_item(
     album_id: Option<&str>,
     fallback_artwork: Option<&str>,
 ) -> Song {
-    let mut parts: Vec<&str> = item.subtitle.split(" · ").collect();
-    if parts.len() > 2 && find_duration_in_text(item.subtitle.as_str()).is_some() {
-        parts.retain(|p| find_duration_in_text(p).is_none());
-    }
-    let artist = parts
-        .first()
-        .copied()
-        .unwrap_or("Unknown artist")
-        .trim()
-        .to_string();
-    let album_name = album.map(|s| s.to_string()).or_else(|| {
-        parts
-            .get(1)
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty() && s != &artist)
-    });
+    let mut parts = item
+        .subtitle
+        .split(" · ")
+        .map(str::trim)
+        .filter(|part| !part.is_empty() && !part.chars().all(|c| c.is_ascii_digit()));
+    let artist = parts.next().unwrap_or("Unknown artist").to_string();
+    let album_name = album
+        .map(|s| s.to_string())
+        .or_else(|| parts.next().map(|s| s.to_string()));
     Song {
         id: item.id.clone(),
         title: item.title,
@@ -590,7 +767,7 @@ pub async fn playlist_detail(
     let items = parse_items(&response);
     let songs: Vec<Song> = items
         .into_iter()
-        .filter(|item| item.kind == "song")
+        .filter(|item| item.kind == "song" || item.kind == "video")
         .map(|item| song_from_item(item, None, None, artwork.as_deref()))
         .collect();
     let playlist = RemotePlaylist {
@@ -609,82 +786,571 @@ pub async fn playlist_detail(
     Ok(RemotePlaylistDetail { playlist, songs })
 }
 
+struct StreamClient {
+    host: &'static str,
+    version: &'static str,
+    user_agent: &'static str,
+    client_number: &'static str,
+    context: Value,
+}
+
+fn stream_clients() -> Vec<StreamClient> {
+    vec![
+        StreamClient {
+            host: "www.youtube.com",
+            version: "0.147.945",
+            user_agent: "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            client_number: "92",
+            context: json!({
+                "clientName": "IOS_PRODUCER",
+                "clientVersion": "0.147.945",
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": "18.3.2.11D5134c",
+                "hl": "en",
+                "gl": "US"
+            }),
+        },
+        StreamClient {
+            host: "music.youtube.com",
+            version: "0.147.945",
+            user_agent: "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+            client_number: "92",
+            context: json!({
+                "clientName": "IOS_PRODUCER",
+                "clientVersion": "0.147.945",
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": "18.3.2.11D5134c",
+                "hl": "en",
+                "gl": "US"
+            }),
+        },
+    ]
+}
+
+fn metadata_from_player(payload: &Value, video_id: &str) -> Option<Song> {
+    let details = payload.get("videoDetails")?;
+    let title = details
+        .get("title")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())?;
+    let duration_ms = details
+        .get("lengthSeconds")
+        .and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
+        })
+        .unwrap_or(0)
+        * 1000;
+    let description = details
+        .get("shortDescription")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let lines: Vec<&str> = description
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let mut artist: Option<String> = None;
+    let mut album: Option<String> = None;
+    let mut metadata_index: Option<usize> = None;
+    for (index, line) in lines.iter().enumerate() {
+        let parts: Vec<&str> = line
+            .split(" · ")
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .collect();
+        if parts.len() >= 2 && parts[0].eq_ignore_ascii_case(title) {
+            artist = Some(parts[1].to_string());
+            metadata_index = Some(index);
+            break;
+        }
+    }
+    if let Some(index) = metadata_index {
+        for line in lines.iter().skip(index + 1) {
+            let lower = line.to_ascii_lowercase();
+            if lower.starts_with("provided to")
+                || lower.starts_with("auto-generated")
+                || lower.starts_with("released on")
+                || lower.starts_with("℗")
+                || line.starts_with('℗')
+                || lower.contains("http")
+            {
+                continue;
+            }
+            if line.contains(" · ") {
+                continue;
+            }
+            album = Some(line.trim().to_string());
+            break;
+        }
+    }
+    let artist = artist
+        .or_else(|| {
+            details
+                .get("author")
+                .and_then(|v| v.as_str())
+                .map(|author| {
+                    author
+                        .trim()
+                        .strip_suffix(" - Topic")
+                        .unwrap_or(author.trim())
+                        .trim()
+                        .to_string()
+                })
+                .filter(|value| !value.is_empty())
+        })
+        .unwrap_or_else(|| "Unknown artist".into());
+    let artwork_url = details
+        .pointer("/thumbnail/thumbnails")
+        .and_then(|v| v.as_array())
+        .and_then(|thumbs| {
+            thumbs
+                .iter()
+                .filter_map(|thumb| thumb.get("url").and_then(|u| u.as_str()))
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
+                .next_back()
+        })
+        .map(str::to_string);
+    Some(Song {
+        id: video_id.to_string(),
+        title: title.to_string(),
+        artist,
+        album,
+        album_id: None,
+        artwork_url,
+        duration_ms,
+        source: "remote".into(),
+        stream_url: None,
+        local_path: None,
+        source_id: Some(video_id.to_string()),
+    })
+}
+
+fn playability_message(status: &str, reason: Option<&str>) -> String {
+    if status == "LOGIN_REQUIRED" {
+        return "This track requires a signed-in account and cannot be played here.".into();
+    }
+    if let Some(reason) = reason.map(str::trim).filter(|r| !r.is_empty()) {
+        let lowered = reason.to_ascii_lowercase();
+        if lowered.contains("not a bot") || lowered.contains("sign in") {
+            return "This track requires a signed-in account and cannot be played here.".into();
+        }
+        if lowered.contains("copyright") || lowered.contains("unavailable") {
+            return "This track is not available right now.".into();
+        }
+        return reason.to_string();
+    }
+    "This track is not playable right now.".into()
+}
+
+fn bitrate_of(format: &Value) -> i64 {
+    format
+        .get("bitrate")
+        .and_then(|v| {
+            v.as_i64()
+                .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
+        })
+        .or_else(|| format.get("averageBitrate").and_then(|v| v.as_i64()))
+        .unwrap_or(0)
+}
+
 pub async fn resolve_stream(
     client: &Client,
     video_id: &str,
     quality: &str,
 ) -> Result<StreamInfo, String> {
-    let body = json!({
-        "context": context("ANDROID_VR"),
-        "videoId": video_id,
-        "contentCheckOk": true,
-        "racyCheckOk": true,
-    });
-    let response = post(
-        client,
-        "https://music.youtube.com/youtubei/v1/player?prettyPrint=false",
-        body,
-    )
-    .await?;
-    if let Some(status) = response
-        .pointer("/playabilityStatus/status")
-        .and_then(|v| v.as_str())
-    {
-        if status != "OK" {
-            let reason = response
+    let visitor = ensure_visitor(client).await;
+    let mut last_error: Option<String> = None;
+    for spec in stream_clients() {
+        let mut client_context = spec.context.clone();
+        if let Some(visitor) = visitor.as_deref() {
+            client_context["visitorData"] = json!(visitor);
+        }
+        let body = json!({
+            "context": { "client": client_context },
+            "videoId": video_id,
+            "contentCheckOk": true,
+            "racyCheckOk": true,
+        });
+        let url = format!("https://{}/youtubei/v1/player?prettyPrint=false", spec.host);
+        let request = visitor_request(
+            client
+                .post(&url)
+                .header("User-Agent", spec.user_agent)
+                .header("Content-Type", "application/json")
+                .header("Origin", "https://music.youtube.com")
+                .header("Referer", "https://music.youtube.com/")
+                .header("X-YouTube-Client-Name", spec.client_number)
+                .header("X-YouTube-Client-Version", spec.version),
+            visitor.as_deref(),
+        )
+        .json(&body);
+        let response = match request.send().await {
+            Ok(response) => response,
+            Err(error) => {
+                last_error = Some(format!("Network request failed: {error}"));
+                continue;
+            }
+        };
+        let status = response.status();
+        let text = match response.text().await {
+            Ok(text) => text,
+            Err(error) => {
+                last_error = Some(format!("YouTube Music response failed: {error}"));
+                continue;
+            }
+        };
+        if !status.is_success() {
+            last_error = Some(format!("YouTube Music returned HTTP {status}."));
+            continue;
+        }
+        let payload: Value = match serde_json::from_str(&text) {
+            Ok(value) => value,
+            Err(_) => {
+                last_error = Some("YouTube Music returned an unexpected response.".into());
+                continue;
+            }
+        };
+        remember_visitor(&payload);
+        let track = metadata_from_player(&payload, video_id);
+        let playability = payload
+            .pointer("/playabilityStatus/status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if !playability.is_empty() && playability != "OK" {
+            let reason = payload
                 .pointer("/playabilityStatus/reason")
-                .and_then(|v| v.as_str())
-                .unwrap_or("This track is not playable right now.");
-            return Err(reason.to_string());
+                .and_then(|v| v.as_str());
+            last_error = Some(playability_message(playability, reason));
+            continue;
+        }
+        let mut formats: Vec<&Value> = Vec::new();
+        for key in ["adaptiveFormats", "formats"] {
+            if let Some(list) = payload
+                .pointer(&format!("/streamingData/{key}"))
+                .and_then(|v| v.as_array())
+            {
+                for format in list {
+                    let is_audio = format
+                        .get("mimeType")
+                        .and_then(|m| m.as_str())
+                        .map(|m| m.starts_with("audio/"))
+                        .unwrap_or(false);
+                    if is_audio {
+                        formats.push(format);
+                    }
+                }
+            }
+        }
+        let mut audios: Vec<&Value> = formats
+            .iter()
+            .copied()
+            .filter(|f| f.get("url").and_then(|u| u.as_str()).is_some())
+            .collect();
+        if audios.is_empty() {
+            last_error = Some(
+                if formats.is_empty() {
+                    "No audio stream was returned for this track."
+                } else {
+                    "This track uses a protected stream signature and cannot be resolved in this build."
+                }
+                .into(),
+            );
+            continue;
+        }
+        audios.sort_by_key(|f| bitrate_of(f));
+        let mp4_audios: Vec<&Value> = audios
+            .iter()
+            .copied()
+            .filter(|f| {
+                f.get("mimeType")
+                    .and_then(|m| m.as_str())
+                    .map(|m| m.starts_with("audio/mp4"))
+                    .unwrap_or(false)
+            })
+            .collect();
+        let pool = if mp4_audios.is_empty() {
+            &audios
+        } else {
+            &mp4_audios
+        };
+        let chosen = match quality {
+            "low" => pool.first().copied(),
+            "normal" => pool.get(pool.len() / 2).copied(),
+            _ => pool.last().copied(),
+        }
+        .or_else(|| pool.last().copied());
+        let Some(chosen) = chosen else {
+            last_error = Some("No audio stream was returned for this track.".into());
+            continue;
+        };
+        let Some(stream_url) = chosen.get("url").and_then(|u| u.as_str()) else {
+            last_error = Some(
+                "This track uses a protected stream signature and cannot be resolved in this build."
+                    .into(),
+            );
+            continue;
+        };
+        let expires_in = payload
+            .pointer("/streamingData/expiresInSeconds")
+            .and_then(|v| {
+                v.as_i64()
+                    .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
+            })
+            .or_else(|| {
+                chosen
+                    .get("expiresInSeconds")
+                    .and_then(|v| v.as_str())
+                    .and_then(|s| s.parse::<i64>().ok())
+            });
+        let expires_at = expires_in.map(|seconds| crate::database::db::now_ms() + seconds * 1000);
+        return Ok(StreamInfo {
+            url: Some(stream_url.to_string()),
+            local_path: None,
+            mime_type: chosen
+                .get("mimeType")
+                .and_then(|m| m.as_str())
+                .map(|s| s.to_string()),
+            expires_at,
+            track,
+        });
+    }
+    Err(last_error.unwrap_or_else(|| "This track is not playable right now.".into()))
+}
+
+fn find_lyrics_browse_id(response: &Value) -> Option<String> {
+    let mut endpoints = Vec::new();
+    walk(response, "browseEndpoint", &mut endpoints);
+    for endpoint in endpoints {
+        let page_type = endpoint
+            .pointer(
+                "/browseEndpointContextSupportedConfigs/browseEndpointContextMusicConfig/pageType",
+            )
+            .and_then(|v| v.as_str());
+        if page_type == Some("MUSIC_PAGE_TYPE_TRACK_LYRICS") {
+            if let Some(id) = endpoint.get("browseId").and_then(|v| v.as_str()) {
+                return Some(id.to_string());
+            }
         }
     }
-    let formats = response
-        .pointer("/streamingData/adaptiveFormats")
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
-    let mut audios: Vec<&Value> = formats
-        .iter()
-        .filter(|f| {
-            f.get("mimeType")
-                .and_then(|m| m.as_str())
-                .map(|m| m.starts_with("audio/"))
-                .unwrap_or(false)
-        })
-        .collect();
-    if audios.is_empty() {
-        return Err("No audio stream was returned for this track.".into());
+    None
+}
+
+fn extract_lyrics_text(response: &Value) -> Option<String> {
+    let mut shelves = Vec::new();
+    walk(response, "musicDescriptionShelfRenderer", &mut shelves);
+    for shelf in shelves {
+        let Some(description) = shelf.get("description") else {
+            continue;
+        };
+        let Some(text) = runs_text(description) else {
+            continue;
+        };
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
     }
-    audios.sort_by_key(|f| f.get("bitrate").and_then(|b| b.as_i64()).unwrap_or(0));
-    let chosen = match quality {
-        "low" => audios.first().copied(),
-        "normal" => audios.get(audios.len() / 2).copied(),
-        _ => audios.last().copied(),
-    }
-    .or_else(|| audios.last().copied())
-    .ok_or_else(|| "No audio stream was returned for this track.".to_string())?;
-    let url = chosen
-        .get("url")
-        .and_then(|u| u.as_str())
-        .map(|s| s.to_string());
-    let Some(url) = url else {
-        return Err(
-            "This track uses a protected stream signature and cannot be resolved in this build."
-                .into(),
-        );
+    None
+}
+
+pub async fn lyrics(client: &Client, video_id: &str) -> Result<Option<String>, String> {
+    let next = post(
+        client,
+        "https://music.youtube.com/youtubei/v1/next?prettyPrint=false",
+        json!({
+            "context": context("WEB_REMIX"),
+            "videoId": video_id,
+        }),
+    )
+    .await?;
+    let Some(browse_id) = find_lyrics_browse_id(&next) else {
+        return Ok(None);
     };
-    let expires = chosen
-        .get("expiresInSeconds")
-        .and_then(|v| v.as_str())
-        .and_then(|s| s.parse::<i64>().ok())
-        .map(|seconds| crate::database::db::now_ms() + seconds * 1000);
-    Ok(StreamInfo {
-        url: Some(url),
-        local_path: None,
-        mime_type: chosen
-            .get("mimeType")
-            .and_then(|m| m.as_str())
-            .map(|s| s.to_string()),
-        expires_at: expires,
-    })
+    let browse = post(
+        client,
+        "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false",
+        json!({
+            "context": context("WEB_REMIX"),
+            "browseId": browse_id,
+        }),
+    )
+    .await?;
+    Ok(extract_lyrics_text(&browse))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn finds_lyrics_tab_browse_id() {
+        let response = json!({
+            "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                    "tabs": [
+                        {
+                            "tabRenderer": {
+                                "title": "Up next",
+                                "endpoint": { "browseEndpoint": { "browseId": "other" } }
+                            }
+                        },
+                        {
+                            "tabRenderer": {
+                                "title": "Lyrics",
+                                "endpoint": {
+                                    "browseEndpoint": {
+                                        "browseId": "MPLYt_RC6OFalkxhO-2",
+                                        "browseEndpointContextSupportedConfigs": {
+                                            "browseEndpointContextMusicConfig": {
+                                                "pageType": "MUSIC_PAGE_TYPE_TRACK_LYRICS"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        });
+        assert_eq!(
+            find_lyrics_browse_id(&response).as_deref(),
+            Some("MPLYt_RC6OFalkxhO-2")
+        );
+    }
+
+    #[test]
+    fn extracts_lyrics_shelf_text() {
+        let response = json!({
+            "contents": {
+                "singleColumnBrowseResultsRenderer": {
+                    "tabs": [{
+                        "tabRenderer": {
+                            "content": {
+                                "sectionListRenderer": {
+                                    "contents": [{
+                                        "musicDescriptionShelfRenderer": {
+                                            "description": {
+                                                "runs": [
+                                                    { "text": "  Line one\nLine two  " }
+                                                ]
+                                            }
+                                        }
+                                    }]
+                                }
+                            }
+                        }
+                    }]
+                }
+            }
+        });
+        assert_eq!(
+            extract_lyrics_text(&response).as_deref(),
+            Some("Line one\nLine two")
+        );
+    }
+
+    #[test]
+    fn returns_none_without_lyrics() {
+        let response = json!({ "contents": {} });
+        assert_eq!(find_lyrics_browse_id(&response), None);
+        assert_eq!(extract_lyrics_text(&response), None);
+    }
+
+    fn search_renderer(id: &str, title: &str, video_type: &str) -> Value {
+        json!({
+            "musicResponsiveListItemRenderer": {
+                "flexColumns": [{
+                    "musicResponsiveListItemFlexColumnRenderer": {
+                        "text": {
+                            "runs": [{
+                                "text": title,
+                                "navigationEndpoint": {
+                                    "watchEndpoint": {
+                                        "videoId": id,
+                                        "watchEndpointMusicSupportedConfigs": {
+                                            "watchEndpointMusicConfig": {
+                                                "musicVideoType": video_type
+                                            }
+                                        }
+                                    }
+                                }
+                            }]
+                        }
+                    }
+                }],
+                "thumbnail": {
+                    "thumbnails": [{
+                        "url": format!(
+                            "https://i.ytimg.com/vi/{id}/hqdefault.jpg?sqp=token"
+                        )
+                    }]
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn classifies_videos_separately_and_sorts_songs_first() {
+        let response = json!({
+            "contents": [
+                search_renderer("video-a", "Video A", "MUSIC_VIDEO_TYPE_UGC"),
+                search_renderer("song-b", "Song B", "MUSIC_VIDEO_TYPE_ATV"),
+                search_renderer("video-c", "Video C", "MUSIC_VIDEO_TYPE_OMV"),
+                search_renderer("song-d", "Song D", "MUSIC_VIDEO_TYPE_ATV")
+            ]
+        });
+        let mut items = parse_items(&response);
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.kind.as_str())
+                .collect::<Vec<_>>(),
+            vec!["video", "song", "video", "song"]
+        );
+        assert_eq!(
+            items[0].artwork_url.as_deref(),
+            Some("https://i.ytimg.com/vi/video-a/hqdefault.jpg")
+        );
+
+        sort_search_items(&mut items);
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Song B", "Song D", "Video A", "Video C"]
+        );
+        assert_eq!(
+            items
+                .iter()
+                .map(|item| item.kind.as_str())
+                .collect::<Vec<_>>(),
+            vec!["song", "song", "video", "video"]
+        );
+    }
+
+    #[test]
+    fn strips_expiring_thumbnail_signature_parameters() {
+        assert_eq!(
+            normalize_thumbnail_url("https://i.ytimg.com/vi/abc/hqdefault.jpg?sqp=token&rs=secret"),
+            "https://i.ytimg.com/vi/abc/hqdefault.jpg"
+        );
+        assert_eq!(
+            normalize_thumbnail_url("https://i.ytimg.com/vi/abc/hqdefault.jpg?v=123&sqp=token"),
+            "https://i.ytimg.com/vi/abc/hqdefault.jpg?v=123"
+        );
+        assert_eq!(
+            normalize_thumbnail_url("https://example.com/cover.jpg?sqp=token"),
+            "https://example.com/cover.jpg?sqp=token"
+        );
+    }
 }

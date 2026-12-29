@@ -7,7 +7,6 @@ import {
   faClock,
   faForwardStep,
   faHeart as faHeartSolid,
-  faImage,
   faListUl,
   faMicrophoneLines,
   faPause,
@@ -19,7 +18,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { faHeart } from "@fortawesome/free-regular-svg-icons";
 import gsap from "gsap";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { LyricsView } from "@/components/LyricsView";
 import {
@@ -32,6 +31,7 @@ import {
   SliderRow,
 } from "@/components/ui";
 import { Icon } from "@/lib/icons";
+import { prefetchLyrics } from "@/lib/lyrics";
 import { useMotionReduced, useIsomorphicLayoutEffect } from "@/lib/motion";
 import { selectCurrentSong, useAppStore } from "@/lib/store";
 import { cn, formatDuration } from "@/lib/utils";
@@ -46,11 +46,6 @@ function findVisibleMiniSurface(): HTMLElement | null {
   }
   return null;
 }
-
-const hiddenFace = {
-  backfaceVisibility: "hidden" as const,
-  WebkitBackfaceVisibility: "hidden" as const,
-};
 
 function PlayerTool({
   icon,
@@ -79,6 +74,34 @@ function PlayerTool({
     >
       <Icon icon={icon} className="h-[18px] w-[18px]" />
     </button>
+  );
+}
+
+function SeekBar({
+  value,
+  max,
+  onSeek,
+}: {
+  value: number;
+  max: number;
+  onSeek: (value: number) => void;
+}) {
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+
+  return (
+    <div className="omo-seek" style={{ "--omo-seek-ratio": ratio } as CSSProperties}>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        step={250}
+        value={value}
+        onChange={(event) => onSeek(Number(event.target.value))}
+        aria-label="Seek"
+        aria-valuetext={`${formatDuration(value)} of ${formatDuration(max)}`}
+        className="omo-seek-input"
+      />
+    </div>
   );
 }
 
@@ -116,17 +139,18 @@ export function FullPlayer() {
 
   const [rendered, setRendered] = useState(open);
   const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [lyricsMounted, setLyricsMounted] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const lyricsCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lyricsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const spacerRef = useRef<HTMLDivElement | null>(null);
   const artRef = useRef<HTMLDivElement | null>(null);
-  const flipRef = useRef<HTMLDivElement | null>(null);
   const metaRef = useRef<HTMLDivElement | null>(null);
-  const lastRotationRef = useRef(0);
   const scrollRangeRef = useRef(0);
   const expandedTitleHeightRef = useRef(0);
   const scrollProgressRef = useRef(0);
@@ -134,12 +158,62 @@ export function FullPlayer() {
   const reducedMotion = useMotionReduced();
 
   useEffect(() => {
+    if (!song) {
+      return;
+    }
+    const timeout = window.setTimeout(() => prefetchLyrics(song), 300);
+    return () => window.clearTimeout(timeout);
+  }, [song]);
+
+  const closeLyrics = useCallback(() => {
+    setLyricsOpen(false);
+    window.setTimeout(() => lyricsTriggerRef.current?.focus(), 0);
+  }, []);
+
+  useEffect(() => {
     if (!open) {
       setLyricsOpen(false);
+      setLyricsMounted(false);
       setSpeedOpen(false);
       setMoreOpen(false);
+      return;
     }
-  }, [open]);
+    if (lyricsOpen) {
+      setLyricsMounted(true);
+    }
+  }, [open, lyricsOpen]);
+
+  useEffect(() => {
+    if (lyricsOpen || !lyricsMounted) {
+      return;
+    }
+    const timeout = window.setTimeout(() => setLyricsMounted(false), reducedMotion ? 0 : 240);
+    return () => window.clearTimeout(timeout);
+  }, [lyricsOpen, lyricsMounted, reducedMotion]);
+
+  useEffect(() => {
+    if (!lyricsOpen || !lyricsMounted) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => lyricsCloseRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [lyricsOpen, lyricsMounted]);
+
+  useEffect(() => {
+    if (!lyricsOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeLyrics();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [lyricsOpen, closeLyrics]);
 
   useEffect(() => {
     if (open) {
@@ -350,41 +424,6 @@ export function FullPlayer() {
   }
 
   useEffect(() => {
-    if (!open) {
-      const element = flipRef.current;
-      if (element) {
-        gsap.killTweensOf(element);
-        gsap.set(element, { rotationY: 0, scale: 1 });
-      }
-      lastRotationRef.current = 0;
-      return;
-    }
-    const element = flipRef.current;
-    if (!element) {
-      return;
-    }
-    const rotation = lyricsOpen ? 180 : 0;
-    if (reducedMotion) {
-      gsap.killTweensOf(element);
-      gsap.set(element, { rotationY: rotation, scale: 1 });
-      lastRotationRef.current = rotation;
-      return;
-    }
-    if (lastRotationRef.current === rotation) {
-      return;
-    }
-    lastRotationRef.current = rotation;
-    gsap.killTweensOf(element);
-    const timeline = gsap.timeline();
-    timeline
-      .to(element, { rotationY: rotation, scale: 0.94, duration: 0.26, ease: "power2.in" })
-      .to(element, { scale: 1, duration: 0.42, ease: "power3.out" }, 0.26);
-    return () => {
-      timeline.kill();
-    };
-  }, [lyricsOpen, open, reducedMotion]);
-
-  useEffect(() => {
     if (!open || !songId) {
       return;
     }
@@ -438,7 +477,15 @@ export function FullPlayer() {
     >
       <AmbientBackground contained />
       <div ref={contentRef} className="omo-viewport relative z-10 flex w-full max-w-[560px] flex-col overflow-hidden lg:max-w-[1180px] lg:px-6 lg:py-4">
-        <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+        <div
+          className={cn(
+            "relative z-10 flex min-h-0 flex-1 flex-col transition-[opacity,transform] ease-out",
+            lyricsOpen ? "pointer-events-none scale-[0.97] opacity-0" : "scale-100 opacity-100",
+          )}
+          style={{ transitionDuration: reducedMotion ? "0ms" : lyricsOpen ? "180ms" : "320ms" }}
+          inert={lyricsOpen}
+          aria-hidden={lyricsOpen || undefined}
+        >
           <header className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
             <IconButton icon={faChevronDown} label="Close player" onClick={() => setPlayerOpen(false)} />
             <p className="min-w-0 truncate text-center text-xs font-medium text-ink-secondary">
@@ -466,64 +513,23 @@ export function FullPlayer() {
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(360px,430px)] lg:gap-8 lg:py-1">
-              <div className="mx-auto flex min-h-0 w-full flex-1 items-center justify-center px-5 py-3 lg:px-0 lg:py-2">
-                <div
-                  className="omo-player-art relative h-full min-h-0 w-full max-w-[380px] lg:max-w-[460px]"
-                  style={{ perspective: "1200px" }}
-                >
-                  <div
-                    ref={flipRef}
-                    className="relative h-full w-full"
-                    style={{ transformStyle: "preserve-3d" }}
-                  >
-                    <div
-                      className={cn(
-                        "absolute inset-0 flex items-center justify-center",
-                        lyricsOpen && "pointer-events-none",
-                      )}
-                      style={hiddenFace}
-                      aria-hidden={lyricsOpen}
-                      inert={lyricsOpen}
+              <div className="relative mx-auto min-h-0 w-full flex-1">
+                <div className="absolute inset-0 flex items-center justify-center px-5 py-3 lg:px-0 lg:py-2">
+                  <div className="omo-player-art relative">
+                    <button
+                      type="button"
+                      onClick={() => setLyricsOpen(true)}
+                      aria-label={`Show lyrics for ${song.title}`}
+                      title="Show lyrics"
+                      className="group flex h-full w-full items-center justify-center rounded-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setLyricsOpen(true)}
-                        aria-label={`Show lyrics for ${song.title}`}
-                        title="Show lyrics"
-                        className="group flex h-full w-full items-center justify-center rounded-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
-                      >
-                        <MediaArtwork
-                          path={song.artworkUrl}
-                          alt={song.title}
-                          className="aspect-auto h-full w-full rounded-[26px] shadow-2xl transition-transform duration-200 group-hover:scale-[1.015] group-active:scale-[0.985]"
-                        />
-                      </button>
-                    </div>
-
-                    <div
-                      className={cn(
-                        "absolute inset-0",
-                        !lyricsOpen && "pointer-events-none",
-                      )}
-                      style={{ ...hiddenFace, transform: "rotateY(180deg)" }}
-                      aria-hidden={!lyricsOpen}
-                      inert={!lyricsOpen}
-                    >
-                      <div className="glass-strong flex h-full w-full flex-col overflow-hidden rounded-[26px] p-3 shadow-2xl">
-                        <div className="mb-1 flex shrink-0 items-center justify-between gap-2 pl-2">
-                          <p className="text-xs font-semibold text-ink-secondary">Lyrics</p>
-                          <IconButton
-                            icon={faImage}
-                            label="Show cover"
-                            size="sm"
-                            onClick={() => setLyricsOpen(false)}
-                          />
-                        </div>
-                        <div className="min-h-0 flex-1">
-                          <LyricsView song={song} positionMs={positionMs} onSeek={seek} active={lyricsOpen} />
-                        </div>
-                      </div>
-                    </div>
+                      <MediaArtwork
+                        path={song.artworkUrl}
+                        alt={song.title}
+                        priority
+                        className="h-full w-full rounded-[26px] shadow-2xl transition-transform duration-200 group-hover:scale-[1.015] group-active:scale-[0.985]"
+                      />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -576,19 +582,10 @@ export function FullPlayer() {
                   </div>
                 ) : null}
 
-                <div className="mt-4">
-                  <input
-                    type="range"
-                    min={0}
-                    max={maxDuration}
-                    step={250}
-                    value={progress}
-                    onChange={(event) => seek(Number(event.target.value))}
-                    aria-label="Seek"
-                    className="h-6 w-full cursor-pointer"
-                  />
-                  <div className="mt-0.5 flex items-center justify-between text-[11px] tabular-nums text-ink-secondary">
-                    <span>{formatDuration(positionMs)}</span>
+                <div className="mt-3">
+                  <SeekBar value={progress} max={maxDuration} onSeek={seek} />
+                  <div className="-mt-2 flex items-center justify-between px-0.5 text-[11px] font-medium tabular-nums text-ink-secondary">
+                    <span className="text-ink">{formatDuration(positionMs)}</span>
                     <span>-{formatDuration(remaining)}</span>
                   </div>
                 </div>
@@ -658,26 +655,32 @@ export function FullPlayer() {
                   </button>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between px-2">
-                  <PlayerTool
-                    icon={faMicrophoneLines}
-                    label={lyricsOpen ? "Show cover" : "Show lyrics"}
-                    pressed={lyricsOpen}
-                    active={lyricsOpen}
-                    onClick={() => setLyricsOpen((value) => !value)}
-                  />
-                  <PlayerTool
-                    icon={faListUl}
-                    label={queue.length > 0 ? `Queue, ${queue.length} tracks` : "Queue"}
-                    onClick={() => setQueueOpen(true)}
-                  />
-                  <PlayerTool
-                    icon={faSliders}
-                    label="Playback speed"
-                    onClick={() => setSpeedOpen(true)}
-                    active={speedOpen}
-                  />
-                  <PlayerTool icon={faClock} label="Player options" onClick={() => setMoreOpen(true)} />
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <button
+                    ref={lyricsTriggerRef}
+                    type="button"
+                    onClick={() => setLyricsOpen(true)}
+                    aria-label="Show lyrics"
+                    title="Show lyrics"
+                    className="glass-button omo-press inline-flex h-12 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                  >
+                    <Icon icon={faMicrophoneLines} className="h-4 w-4" />
+                    Lyrics
+                  </button>
+                  <div className="flex items-center gap-1">
+                    <PlayerTool
+                      icon={faListUl}
+                      label={queue.length > 0 ? `Queue, ${queue.length} tracks` : "Queue"}
+                      onClick={() => setQueueOpen(true)}
+                    />
+                    <PlayerTool
+                      icon={faSliders}
+                      label="Playback speed"
+                      onClick={() => setSpeedOpen(true)}
+                      active={speedOpen}
+                    />
+                    <PlayerTool icon={faClock} label="Player options" onClick={() => setMoreOpen(true)} />
+                  </div>
                 </div>
 
                 <button
@@ -789,6 +792,67 @@ export function FullPlayer() {
           </>
         ) : null}
       </div>
+
+      {song && lyricsMounted ? (
+        <div
+          className={cn(
+            "omo-lyrics-page absolute inset-0 z-20 flex flex-col",
+            !lyricsOpen && "omo-lyrics-page-out",
+          )}
+          role="region"
+          aria-label="Lyrics"
+          aria-hidden={!lyricsOpen || undefined}
+          inert={!lyricsOpen}
+        >
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-[760px] flex-col px-5 sm:px-8">
+            <header className="omo-lyrics-enter flex shrink-0 items-center justify-between gap-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <button
+                ref={lyricsCloseRef}
+                type="button"
+                onClick={closeLyrics}
+                aria-label="Back to player"
+                title="Back to player"
+                className="glass-button omo-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+              >
+                <Icon icon={faChevronDown} className="h-[18px] w-[18px]" />
+              </button>
+              <div className="min-w-0 flex-1 text-center">
+                <p className="truncate text-[13px] font-semibold text-ink">{song.title}</p>
+                <p className="truncate text-[11px] text-ink-secondary">{song.artist}</p>
+              </div>
+              <span aria-hidden="true" className="h-11 w-11 shrink-0" />
+            </header>
+
+            <div className="omo-lyrics-enter omo-lyrics-enter-2 omo-lyrics-mask min-h-0 flex-1">
+              <LyricsView song={song} positionMs={positionMs} onSeek={seek} active={lyricsOpen} />
+            </div>
+
+            <footer className="omo-lyrics-enter omo-lyrics-enter-3 shrink-0 pb-[max(1.1rem,env(safe-area-inset-bottom))] pt-2">
+              <SeekBar value={progress} max={maxDuration} onSeek={seek} />
+              <div className="-mt-2 flex items-center justify-between px-0.5 text-[11px] font-medium tabular-nums text-ink-secondary">
+                <span className="text-ink">{formatDuration(positionMs)}</span>
+                <span>-{formatDuration(remaining)}</span>
+              </div>
+              <div className="mt-3 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  aria-label={loading ? "Loading track" : playing ? "Pause" : "Play"}
+                  title={loading ? "Loading track" : playing ? "Pause" : "Play"}
+                  aria-busy={loading || undefined}
+                  className="glass-active omo-press flex h-14 w-14 items-center justify-center rounded-full text-ink shadow-2xl transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/50"
+                >
+                  {loading ? (
+                    <LoadingDots className="text-ink" />
+                  ) : (
+                    <Icon icon={playing ? faPause : faPlay} className="h-5 w-5" />
+                  )}
+                </button>
+              </div>
+            </footer>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

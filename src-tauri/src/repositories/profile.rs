@@ -44,6 +44,8 @@ pub fn create_profile(
     username: &str,
     display_name: Option<String>,
     bio: Option<String>,
+    avatar_uri: Option<String>,
+    banner_uri: Option<String>,
 ) -> Result<UserProfile, String> {
     let clean = validate_username(username)?;
     let existing = get_profile(conn)?;
@@ -52,8 +54,16 @@ pub fn create_profile(
     }
     let now = now_ms();
     conn.execute(
-        "INSERT INTO user_profiles(id, username, display_name, bio, avatar_uri, banner_uri, created_at, updated_at) VALUES (1, ?1, ?2, ?3, NULL, NULL, ?4, ?5)",
-        params![clean, display_name.filter(|s| !s.trim().is_empty()), bio.filter(|s| !s.trim().is_empty()), now, now],
+        "INSERT INTO user_profiles(id, username, display_name, bio, avatar_uri, banner_uri, created_at, updated_at) VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            clean,
+            display_name.filter(|s| !s.trim().is_empty()),
+            bio.filter(|s| !s.trim().is_empty()),
+            avatar_uri.filter(|s| !s.trim().is_empty()),
+            banner_uri.filter(|s| !s.trim().is_empty()),
+            now,
+            now
+        ],
     )
     .map_err(|e| e.to_string())?;
     get_profile(conn)?.ok_or_else(|| "Could not load the new profile.".into())

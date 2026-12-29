@@ -2,22 +2,38 @@
 
 import {
   faArrowLeft,
-  faChartSimple,
   faChevronLeft,
   faChevronRight,
   faDownload,
   faShareNodes,
+  faSliders,
 } from "@fortawesome/free-solid-svg-icons";
 import { toPng } from "html-to-image";
-import gsap from "gsap";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EmptyState, ErrorState, GlassButton, IconButton, MediaArtwork, Page, Skeleton } from "@/components/ui";
-import { OmoMark } from "@/components/OmoMark";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { OmoWordmark } from "@/components/OmoMark";
+import {
+  Avatar,
+  GlassButton,
+  LoadingDots,
+  MediaArtwork,
+  Sheet,
+  ToastHost,
+} from "@/components/ui";
 import { bridge } from "@/lib/bridge";
 import { Icon } from "@/lib/icons";
-import { useIsomorphicLayoutEffect, useMotionReduced } from "@/lib/motion";
+import {
+  useIsomorphicLayoutEffect,
+  useMotionReduced,
+  prefersReducedMotion,
+} from "@/lib/motion";
 import { useAppStore } from "@/lib/store";
-import type { WrappedStats, WrappedTheme } from "@/lib/types";
+import type { UserProfile, WrappedStats, WrappedTheme } from "@/lib/types";
 import {
   cn,
   formatHours,
@@ -35,34 +51,25 @@ const RANGE_OPTIONS: Array<{ value: RangeKind; label: string }> = [
   { value: "custom", label: "Custom" },
 ];
 
-const PAGE_COUNT = 8;
+const RANGE_TAG: Record<RangeKind, string> = {
+  weekly: "Weekly",
+  monthly: "Monthly",
+  yearly: "Yearly",
+  custom: "Custom",
+};
 
-interface PageTheme {
-  bg: string;
-  surface: string;
-  text: string;
-  secondary: string;
-  border: string;
-}
+const CHAPTERS = [
+  "Cover",
+  "Top songs",
+  "Top artists",
+  "Top albums",
+  "Numbers",
+  "Rhythm",
+  "Then and now",
+  "Personality",
+] as const;
 
-function pageTheme(theme: WrappedTheme): PageTheme {
-  if (theme === "paper") {
-    return {
-      bg: "#f5f5f5",
-      surface: "rgba(0, 0, 0, 0.04)",
-      text: "#111111",
-      secondary: "#525252",
-      border: "rgba(0, 0, 0, 0.12)",
-    };
-  }
-  return {
-    bg: "#090909",
-    surface: "rgba(255, 255, 255, 0.06)",
-    text: "#ffffff",
-    secondary: "#a3a3a3",
-    border: "rgba(255, 255, 255, 0.16)",
-  };
-}
+const PAGE_COUNT = CHAPTERS.length;
 
 function dateInputToMs(value: string, endOfDay: boolean): number | null {
   if (!value) {
@@ -72,7 +79,14 @@ function dateInputToMs(value: string, endOfDay: boolean): number | null {
   if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) {
     return null;
   }
-  const date = new Date(parts[0], parts[1] - 1, parts[2], endOfDay ? 23 : 0, endOfDay ? 59 : 0, endOfDay ? 59 : 0);
+  const date = new Date(
+    parts[0],
+    parts[1] - 1,
+    parts[2],
+    endOfDay ? 23 : 0,
+    endOfDay ? 59 : 0,
+    endOfDay ? 59 : 0,
+  );
   return Number.isNaN(date.getTime()) ? null : date.getTime();
 }
 
@@ -84,408 +98,1067 @@ function msToDateInput(ms: number): string {
   return `${year}-${month}-${day}`;
 }
 
-function PageShell({
-  theme,
-  index,
-  children,
-  pageRef,
-}: {
-  theme: PageTheme;
-  index: number;
-  children: React.ReactNode;
-  pageRef?: React.Ref<HTMLDivElement>;
-}) {
+function formatCount(value: number): string {
+  return new Intl.NumberFormat("en-US").format(Math.max(0, value));
+}
+
+function countSizeClass(value: string): string {
+  if (value.length <= 2) {
+    return "text-[90px]";
+  }
+  if (value.length === 3) {
+    return "text-[78px]";
+  }
+  if (value.length === 4) {
+    return "text-[66px]";
+  }
+  if (value.length === 5) {
+    return "text-[54px]";
+  }
+  return "text-[44px]";
+}
+
+function StoryProgress({ index }: { index: number }) {
   return (
-    <div
-      ref={pageRef}
-      className="relative flex h-full w-full flex-col overflow-hidden rounded-xl p-6"
-      style={{ backgroundColor: theme.bg, color: theme.text, border: `1px solid ${theme.border}` }}
-    >
-      <div className="mb-4 flex items-center justify-between">
-        <span className="text-[11px] font-medium" style={{ color: theme.secondary }}>
-          OMO Wrapped
-        </span>
-        <span className="text-[11px] font-medium tabular-nums" style={{ color: theme.secondary }}>
-          {String(index + 1).padStart(2, "0")} / {String(PAGE_COUNT).padStart(2, "0")}
-        </span>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      <div className="mt-4 flex items-center gap-2 pt-3" style={{ borderTop: `1px solid ${theme.border}` }}>
-        <OmoMark className="h-4 w-4" />
-        <span className="text-[10px] font-medium" style={{ color: theme.secondary }}>
-          OMO · Local music
-        </span>
-      </div>
+    <div className="flex gap-1" aria-hidden="true">
+      {Array.from({ length: PAGE_COUNT }).map((_, step) => (
+        <span
+          key={step}
+          className="h-[3px] flex-1 rounded-full"
+          style={{
+            backgroundColor: step <= index ? "var(--wrapped-text)" : "var--wrapped-line)",
+          }}
+        />
+      ))}
     </div>
   );
 }
 
-function WrappedPage({
+function StoryCard({
+  index,
+  tag,
+  footer = "Recorded on this device",
+  children,
+}: {
+  index: number;
+  tag: string;
+  footer?: string;
+  children: ReactNode;
+}) {
+  return (
+    <article
+      aria-label={`${CHAPTERS[index]}, page ${index + 1} of ${PAGE_COUNT}`}
+      className="flex min-h-full w-full flex-col overflow-hidden rounded-[30px] p-5"
+      style={{
+        backgroundColor: "var(--wrapped-bg)",
+        color: "var(--wrapped-text)",
+        border: "1px solid var(--wrapped-line)",
+      }}
+    >
+      <StoryProgress index={index} />
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <OmoWordmark className="h-[18px] w-auto" />
+        <span
+          className="rounded-full px-2.5 py-1 text-[10px] font-semibold"
+          style={{
+            backgroundColor: "var(--wrapped-chip)",
+            color: "var(--wrapped-secondary)",
+          }}
+        >
+          {tag}
+        </span>
+      </div>
+      <div className="mt-4 flex min-h-0 flex-1 flex-col">{children}</div>
+      <div
+        className="mt-3 flex items-center justify-between gap-3 text-[10px]"
+        style={{ color: "var(--wrapped-secondary)" }}
+      >
+        <span className="min-w-0 truncate">{footer}</span>
+        <span className="shrink-0 font-semibold tabular-nums">
+          {String(index + 1).padStart(2, "0")} / {String(PAGE_COUNT).padStart(2, "0")}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function StateCard({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="omo-scroll flex max-h-full w-full max-w-[420px] flex-col overflow-y-auto rounded-[30px] p-5"
+      style={{
+        backgroundColor: "var(--wrapped-bg)",
+        border: "1px solid var(--wrapped-line)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <OmoWordmark className="h-[18px] w-auto" />
+        <span
+          className="rounded-full px-2.5 py-1 text-[10px] font-semibold"
+          style={{
+            backgroundColor: "var(--wrapped-chip)",
+            color: "var(--wrapped-secondary)",
+          }}
+        >
+          Wrapped
+        </span>
+      </div>
+      <div className="mt-5 flex flex-1 flex-col">{children}</div>
+    </div>
+  );
+}
+
+function WrappedCover({
   stats,
   rangeLabel,
-  page,
-  theme,
-  pageRef,
+  rangeKind,
+  profile,
+}: {
+  stats: WrappedStats;
+  rangeLabel: string;
+  rangeKind: RangeKind;
+  profile: UserProfile | null;
+}) {
+  const displayName = profile ? profile.displayName || profile.username : "You";
+  const handle = profile ? `@${profile.username}` : "";
+  const plays = formatCount(stats.totalListens);
+  return (
+    <StoryCard
+      index={0}
+      tag={RANGE_TAG[rangeKind]}
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item className="flex items-center gap-3">
+        <Avatar
+          name={displayName}
+          path={profile?.avatarUri}
+          className="h-12 w-12 rounded-[15px] bg-[var(--wrapped-chip)] text-xs text-[var(--wrapped-text)] shadow-none"
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-[27px] font-black leading-none tracking-[-0.04em]">
+            My Wrapped
+          </h2>
+          <p
+            className="mt-1.5 truncate text-[11px] font-semibold"
+            style={{ color: "var(--wrapped-secondary)" }}
+          >
+            {handle ? `${handle} · ` : ""}
+            {RANGE_TAG[rangeKind]}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-2.5">
+        <div
+          data-story-item
+          className="flex min-h-0 flex-1 flex-col justify-between rounded-[26px] p-4"
+          style={{
+            backgroundColor: "var(--wrapped-lime)",
+            color: "var(--wrapped-on-accent)",
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold">Plays this period</span>
+            <span
+              className="rounded-full px-2 py-1 text-[10px] font-bold"
+              style={{ backgroundColor: "rgb(9 9 9 / 0.1)" }}
+            >
+              {formatCount(stats.uniqueSongs)} {stats.uniqueSongs === 1 ? "song" : "songs"}
+            </span>
+          </div>
+          <p className="text-[11px] font-bold">Recorded on this device</p>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div
+              data-story-item
+              className="rounded-[22px] p-3.5"
+              style={{
+                backgroundColor: "var(--wrapped-pink)",
+                color: "var(--wrapped-on-accent)",
+              }}
+            >
+              <p className="text-[11px] font-bold">Hours listened</p>
+              <p className="mt-3 text-[32px] font-black leading-none tracking-[-0.05em] tabular-nums">
+                {formatHours(stats.totalListeningMs)}
+              </p>
+            </div>
+            <div
+              data-story-item
+              className="rounded-[22px] p-3.5"
+              style={{
+                backgroundColor: "var(--wrapped-blue)",
+                color: "var(--wrapped-on-blue)",
+              }}
+            >
+              <p className="text-[11px] font-bold">Artists heard</p>
+              <p className="mt-3 text-[32px] font-black leading-none tracking-[-0.05em] tabular-nums">
+                {formatCount(stats.uniqueArtists)}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </StoryCard>
+  );
+}
+
+function WrappedSongs({ stats, rangeLabel }: { stats: WrappedStats; rangeLabel: string }) {
+  const top = stats.topSongs[0];
+  const rest = stats.topSongs.slice(1, 5);
+  return (
+    <StoryCard
+      index={1}
+      tag="Top songs"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">Top songs</h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          {formatCount(stats.uniqueSongs)} {stats.uniqueSongs === 1 ? "song" : "songs"} played
+          this period
+        </p>
+      </div>
+
+      {top ? (
+        <>
+          <div
+            data-story-item
+            className="mt-3 rounded-[24px] p-4"
+            style={{
+              backgroundColor: "var(--wrapped-lime)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <MediaArtwork
+                path={top.artworkUrl}
+                alt={top.title}
+                className="h-[84px] w-[84px] shrink-0 rounded-[18px] border-0 shadow-none"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold">Number 1</p>
+                <p className="mt-1 line-clamp-2 text-[16px] font-black leading-[1.06] tracking-[-0.02em]">
+                  {top.title}
+                </p>
+                {top.subtitle ? (
+                  <p className="mt-1 truncate text-[11px] font-semibold opacity-70">
+                    {top.subtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div
+              className="mt-3 flex items-end justify-between gap-2 border-t pt-2.5"
+              style={{ borderColor: "rgb(9 9 9 / 0.15)" }}
+            >
+              <span className="text-[11px] font-bold">
+                {formatLongDuration(top.listeningMs)}
+              </span>
+              <span className="flex items-baseline gap-1">
+                <span className="text-[38px] font-black leading-none tracking-[-0.06em] tabular-nums">
+                  {formatCount(top.playCount)}
+                </span>
+                <span className="text-[11px] font-bold">
+                  {top.playCount === 1 ? "play" : "plays"}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          {rest.length > 0 ? (
+            <ul data-story-item className="mt-2.5 flex min-h-0 flex-1 flex-col gap-1.5">
+              {rest.map((song, index) => (
+                <li
+                  key={song.id}
+                  className="flex min-h-[42px] items-center gap-2.5 rounded-[16px] px-2.5 py-1.5"
+                  style={{ backgroundColor: "var(--wrapped-card)" }}
+                >
+                  <span
+                    className="w-4 shrink-0 text-center text-[11px] font-black tabular-nums"
+                    style={{ color: "var(--wrapped-secondary)" }}
+                  >
+                    {index + 2}
+                  </span>
+                  <MediaArtwork
+                    path={song.artworkUrl}
+                    alt={song.title}
+                    className="h-8 w-8 rounded-[9px] border-0 shadow-none"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-bold leading-tight">
+                      {song.title}
+                    </span>
+                    {song.subtitle ? (
+                      <span
+                        className="block truncate text-[10px] leading-tight"
+                        style={{ color: "var(--wrapped-secondary)" }}
+                      >
+                        {song.subtitle}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-right text-[10px] font-bold tabular-nums">
+                    {formatCount(song.playCount)} {song.playCount === 1 ? "play" : "plays"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p
+              data-story-item
+              className="mt-3 text-[11px] leading-relaxed"
+              style={{ color: "var(--wrapped-secondary)" }}
+            >
+              This was the only song played in this period.
+            </p>
+          )}
+        </>
+      ) : (
+        <div
+          data-story-item
+          className="mt-3 flex flex-1 items-center justify-center rounded-[24px] p-4 text-center"
+          style={{ backgroundColor: "var(--wrapped-card)" }}
+        >
+          <p className="text-xs" style={{ color: "var(--wrapped-secondary)" }}>
+            No songs recorded in this period.
+          </p>
+        </div>
+      )}
+    </StoryCard>
+  );
+}
+
+function WrappedArtists({ stats, rangeLabel }: { stats: WrappedStats; rangeLabel: string }) {
+  const top = stats.topArtists[0];
+  const rest = stats.topArtists.slice(1, 5);
+  return (
+    <StoryCard
+      index={2}
+      tag="Top artists"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">Top artists</h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          {formatCount(stats.uniqueArtists)}{" "}
+          {stats.uniqueArtists === 1 ? "artist" : "artists"} heard this period
+        </p>
+      </div>
+
+      {top ? (
+        <>
+          <div
+            data-story-item
+            className="mt-3 rounded-[24px] p-4"
+            style={{
+              backgroundColor: "var(--wrapped-pink)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <MediaArtwork
+                path={top.artworkUrl}
+                alt={top.title}
+                className="h-[78px] w-[78px] shrink-0 rounded-full border-0 shadow-none"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold">Number 1 artist</p>
+                <p className="mt-1 line-clamp-2 text-[19px] font-black leading-[1.02] tracking-[-0.02em]">
+                  {top.title}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold opacity-70">
+                  {formatLongDuration(top.listeningMs)}
+                </p>
+              </div>
+            </div>
+
+            <div
+              className="mt-3 flex items-end justify-between gap-2 border-t pt-2.5"
+              style={{ borderColor: "rgb(9 9 9 / 0.15)" }}
+            >
+              <span className="text-[11px] font-bold">
+                {top.playCount === 1 ? "play" : "plays"}
+              </span>
+              <span className="text-[38px] font-black leading-none tracking-[-0.06em] tabular-nums">
+                {formatCount(top.playCount)}
+              </span>
+            </div>
+          </div>
+
+          {rest.length > 0 ? (
+            <ul data-story-item className="mt-2.5 flex min-h-0 flex-1 flex-col gap-1.5">
+              {rest.map((artist, index) => (
+                <li
+                  key={artist.id}
+                  className="flex min-h-[42px] items-center gap-2.5 rounded-[16px] px-2.5 py-1.5"
+                  style={{ backgroundColor: "var(--wrapped-card)" }}
+                >
+                  <span
+                    className="w-4 shrink-0 text-center text-[11px] font-black tabular-nums"
+                    style={{ color: "var(--wrapped-secondary)" }}
+                  >
+                    {index + 2}
+                  </span>
+                  <MediaArtwork
+                    path={artist.artworkUrl}
+                    alt={artist.title}
+                    className="h-8 w-8 rounded-full border-0 shadow-none"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-bold leading-tight">
+                      {artist.title}
+                    </span>
+                    <span
+                      className="block truncate text-[10px] leading-tight"
+                      style={{ color: "var(--wrapped-secondary)" }}
+                    >
+                      {formatLongDuration(artist.listeningMs)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-[10px] font-bold tabular-nums">
+                    {formatCount(artist.playCount)}{" "}
+                    {artist.playCount === 1 ? "play" : "plays"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p
+              data-story-item
+              className="mt-3 text-[11px] leading-relaxed"
+              style={{ color: "var(--wrapped-secondary)" }}
+            >
+              This was the only artist heard in this period.
+            </p>
+          )}
+        </>
+      ) : (
+        <div
+          data-story-item
+          className="mt-3 flex flex-1 items-center justify-center rounded-[24px] p-4 text-center"
+          style={{ backgroundColor: "var(--wrapped-card)" }}
+        >
+          <p className="text-xs" style={{ color: "var(--wrapped-secondary)" }}>
+            No artists recorded in this period.
+          </p>
+        </div>
+      )}
+    </StoryCard>
+  );
+}
+
+function WrappedAlbums({ stats, rangeLabel }: { stats: WrappedStats; rangeLabel: string }) {
+  const top = stats.topAlbums[0];
+  const rest = stats.topAlbums.slice(1, 5);
+  return (
+    <StoryCard
+      index={3}
+      tag="Top albums"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">Top albums</h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          {stats.uniqueAlbums > 0
+            ? `${formatCount(stats.uniqueAlbums)} ${stats.uniqueAlbums === 1 ? "album" : "albums"} represented in your history`
+            : "Album names were not provided for these plays"}
+        </p>
+      </div>
+
+      {top ? (
+        <>
+          <div
+            data-story-item
+            className="mt-3 rounded-[24px] p-4"
+            style={{
+              backgroundColor: "var(--wrapped-lilac)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <div className="flex items-center gap-3">
+              <MediaArtwork
+                path={top.artworkUrl}
+                alt={top.title}
+                className="h-[80px] w-[80px] shrink-0 rounded-[16px] border-0 shadow-none"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold">Number 1 album</p>
+                <p className="mt-1 line-clamp-2 text-[18px] font-black leading-[1.04] tracking-[-0.02em]">
+                  {top.title}
+                </p>
+                {top.subtitle ? (
+                  <p className="mt-1 truncate text-[11px] font-semibold opacity-70">
+                    {top.subtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div
+              className="mt-3 flex items-end justify-between gap-2 border-t pt-2.5"
+              style={{ borderColor: "rgb(9 9 9 / 0.15)" }}
+            >
+              <span className="text-[11px] font-bold">
+                {top.playCount === 1 ? "play" : "plays"}
+              </span>
+              <span className="text-[38px] font-black leading-none tracking-[-0.06em] tabular-nums">
+                {formatCount(top.playCount)}
+              </span>
+            </div>
+          </div>
+
+          {rest.length > 0 ? (
+            <ul data-story-item className="mt-2.5 flex min-h-0 flex-1 flex-col gap-1.5">
+              {rest.map((album, index) => (
+                <li
+                  key={album.id}
+                  className="flex min-h-[42px] items-center gap-2.5 rounded-[16px] px-2.5 py-1.5"
+                  style={{ backgroundColor: "var(--wrapped-card)" }}
+                >
+                  <span
+                    className="w-4 shrink-0 text-center text-[11px] font-black tabular-nums"
+                    style={{ color: "var(--wrapped-secondary)" }}
+                  >
+                    {index + 2}
+                  </span>
+                  <MediaArtwork
+                    path={album.artworkUrl}
+                    alt={album.title}
+                    className="h-8 w-8 rounded-[9px] border-0 shadow-none"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-bold leading-tight">
+                      {album.title}
+                    </span>
+                    {album.subtitle ? (
+                      <span
+                        className="block truncate text-[10px] leading-tight"
+                        style={{ color: "var(--wrapped-secondary)" }}
+                      >
+                        {album.subtitle}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-right text-[10px] font-bold tabular-nums">
+                    {formatCount(album.playCount)}{" "}
+                    {album.playCount === 1 ? "play" : "plays"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : (
+        <div
+          data-story-item
+          className="mt-3 flex flex-1 flex-col items-center justify-center rounded-[24px] p-5 text-center"
+          style={{ backgroundColor: "var(--wrapped-card)" }}
+        >
+          <p className="text-sm font-black">Album data is limited</p>
+          <p
+            className="mt-1.5 max-w-[24ch] text-[11px] leading-relaxed"
+            style={{ color: "var(--wrapped-secondary)" }}
+          >
+            Album names were not provided for these plays.
+          </p>
+        </div>
+      )}
+    </StoryCard>
+  );
+}
+
+function StatTile({
+  color,
+  textColor = "var(--wrapped-on-accent)",
+  value,
+  label,
+  size = "md",
+}: {
+  color: string;
+  textColor?: string;
+  value: string;
+  label: string;
+  size?: "md" | "lg";
+}) {
+  return (
+    <div
+      className="flex min-h-0 flex-col justify-between rounded-[22px] p-3.5"
+      style={{ backgroundColor: color, color: textColor }}
+    >
+      <p className="text-[10px] font-bold">{label}</p>
+      <p
+        className={cn(
+          "mt-2 font-black leading-none tracking-[-0.05em] tabular-nums",
+          size === "lg" ? "text-[40px]" : "text-[24px]",
+        )}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function WrappedNumbers({
+  stats,
+  rangeLabel,
   playlistsCount,
 }: {
   stats: WrappedStats;
   rangeLabel: string;
-  page: number;
-  theme: PageTheme;
-  pageRef?: React.Ref<HTMLDivElement>;
   playlistsCount: number;
 }) {
-  const hours = formatHours(stats.totalListeningMs);
+  return (
+    <StoryCard
+      index={4}
+      tag="Numbers"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">
+          Your listening in numbers
+        </h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          {rangeLabel}
+        </p>
+      </div>
 
-  if (page === 0) {
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <div className="flex flex-1 flex-col justify-center">
-          <p className="text-xs" style={{ color: theme.secondary }}>
-            {rangeLabel}
-          </p>
-          <h2 className="mt-3 text-4xl font-semibold leading-[1.05] tracking-[-0.03em]">Your listening, in eight frames.</h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: theme.secondary }}>
-            Plays recorded on this device only.
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-2.5">
-            <div className="rounded-large p-3.5" style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}>
-              <p className="text-2xl font-semibold tabular-nums">{stats.totalListens}</p>
-              <p className="mt-1 text-[11px]" style={{ color: theme.secondary }}>
-                plays
-              </p>
-            </div>
-            <div className="rounded-large p-3.5" style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}>
-              <p className="text-2xl font-semibold tabular-nums">{hours}</p>
-              <p className="mt-1 text-[11px]" style={{ color: theme.secondary }}>
-                hours listened
-              </p>
-            </div>
-          </div>
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5">
+        <div data-story-item className="grid min-h-0 flex-1 grid-cols-2 gap-2.5">
+          <StatTile
+            color="var(--wrapped-lime)"
+            label="Hours listened"
+            value={formatHours(stats.totalListeningMs)}
+            size="lg"
+          />
+          <StatTile
+            color="var(--wrapped-pink)"
+            label="Plays recorded"
+            value={formatCount(stats.totalListens)}
+            size="lg"
+          />
         </div>
-      </PageShell>
-    );
-  }
-
-  if (page === 1) {
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em]">Top songs</h2>
-        <ol className="mt-4 flex flex-1 flex-col gap-2">
-          {stats.topSongs.slice(0, 6).map((song, index) => (
-            <li
-              key={song.id}
-              className="flex items-center gap-3 rounded-large p-2"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums" style={{ color: theme.secondary }}>
-                {index + 1}
-              </span>
-              <MediaArtwork path={song.artworkUrl} alt={song.title} className="h-10 w-10 rounded-medium border-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{song.title}</span>
-                <span className="block truncate text-[11px]" style={{ color: theme.secondary }}>
-                  {song.subtitle}
-                </span>
-              </span>
-              <span className="shrink-0 text-right text-[11px] tabular-nums" style={{ color: theme.secondary }}>
-                <span className="block font-medium">{song.playCount} plays</span>
-                <span className="block">{formatLongDuration(song.listeningMs)}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      </PageShell>
-    );
-  }
-
-  if (page === 2) {
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em]">Top artists</h2>
-        <p className="mt-1 text-xs" style={{ color: theme.secondary }}>
-          {stats.uniqueArtists} {stats.uniqueArtists === 1 ? "artist" : "artists"} heard this period
-        </p>
-        <ol className="mt-4 flex flex-1 flex-col gap-2">
-          {stats.topArtists.slice(0, 6).map((artist, index) => (
-            <li
-              key={artist.id}
-              className="flex items-center gap-3 rounded-large p-2"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums" style={{ color: theme.secondary }}>
-                {index + 1}
-              </span>
-              <MediaArtwork path={artist.artworkUrl} alt={artist.title} className="h-10 w-10 rounded-full border-0" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{artist.title}</span>
-                <span className="block text-[11px]" style={{ color: theme.secondary }}>
-                  {artist.playCount} {artist.playCount === 1 ? "play" : "plays"}
-                </span>
-              </span>
-              <span className="shrink-0 text-[11px] tabular-nums" style={{ color: theme.secondary }}>
-                {formatLongDuration(artist.listeningMs)}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </PageShell>
-    );
-  }
-
-  if (page === 3) {
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em]">Top albums</h2>
-        <p className="mt-1 text-xs" style={{ color: theme.secondary }}>
-          {stats.uniqueAlbums} {stats.uniqueAlbums === 1 ? "album" : "albums"} represented in your history
-        </p>
-        {stats.topAlbums.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="text-sm font-medium">Album data is limited</p>
-            <p className="mt-1 max-w-[26ch] text-xs leading-relaxed" style={{ color: theme.secondary }}>
-              Album names were not provided for these plays.
+        <div data-story-item className="grid min-h-0 flex-1 grid-cols-3 gap-2.5">
+          <StatTile
+            color="var(--wrapped-lilac)"
+            label="Songs"
+            value={formatCount(stats.uniqueSongs)}
+          />
+          <StatTile
+            color="var(--wrapped-orange)"
+            label="Artists"
+            value={formatCount(stats.uniqueArtists)}
+          />
+          <StatTile
+            color="var(--wrapped-blue)"
+            textColor="var(--wrapped-on-blue)"
+            label="Albums"
+            value={formatCount(stats.uniqueAlbums)}
+          />
+        </div>
+        <div data-story-item className="grid grid-cols-2 gap-2.5">
+          <div
+            className="rounded-[18px] px-3.5 py-3"
+            style={{ backgroundColor: "var(--wrapped-card)" }}
+          >
+            <p className="text-[10px] font-semibold" style={{ color: "var(--wrapped-secondary)" }}>
+              Average per play
+            </p>
+            <p className="mt-1.5 text-[15px] font-black leading-none tabular-nums">
+              {formatLongDuration(stats.averageListeningMs)}
             </p>
           </div>
-        ) : (
-          <ol className="mt-4 flex flex-1 flex-col gap-2">
-            {stats.topAlbums.slice(0, 5).map((album, index) => (
-              <li
-                key={album.id}
-                className="flex items-center gap-3 rounded-large p-2"
-                style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-              >
-                <span className="w-5 shrink-0 text-center text-sm font-semibold tabular-nums" style={{ color: theme.secondary }}>
-                  {index + 1}
-                </span>
-                <MediaArtwork path={album.artworkUrl} alt={album.title} className="h-11 w-11 rounded-medium border-0" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{album.title}</span>
-                  <span className="block truncate text-[11px]" style={{ color: theme.secondary }}>
-                    {album.subtitle}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[11px] tabular-nums" style={{ color: theme.secondary }}>
-                  {album.playCount} plays
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </PageShell>
-    );
-  }
-
-  if (page === 4) {
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em]">Time well spent</h2>
-        <div className="mt-4 grid flex-1 grid-cols-2 gap-2.5">
-          {[
-            { label: "Total listening", value: formatLongDuration(stats.totalListeningMs) },
-            { label: "Average per play", value: formatLongDuration(stats.averageListeningMs) },
-            { label: "Unique songs", value: String(stats.uniqueSongs) },
-            { label: "Unique artists", value: String(stats.uniqueArtists) },
-            { label: "Unique albums", value: String(stats.uniqueAlbums) },
-            { label: "Playlists saved", value: String(playlistsCount) },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="flex flex-col justify-center rounded-large p-3.5"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <p className="text-xl font-semibold tracking-[-0.01em] tabular-nums">{item.value}</p>
-              <p className="mt-1 text-[11px]" style={{ color: theme.secondary }}>
-                {item.label}
-              </p>
-            </div>
-          ))}
+          <div
+            className="rounded-[18px] px-3.5 py-3"
+            style={{ backgroundColor: "var(--wrapped-card)" }}
+          >
+            <p className="text-[10px] font-semibold" style={{ color: "var(--wrapped-secondary)" }}>
+              Playlists saved
+            </p>
+            <p className="mt-1.5 text-[15px] font-black leading-none tabular-nums">
+              {formatCount(playlistsCount)}
+            </p>
+          </div>
         </div>
-        {stats.weekRecaps.length > 0 ? (
-          <p className="mt-3 text-[11px] leading-relaxed" style={{ color: theme.secondary }}>
-            Latest week: {stats.weekRecaps[0].label} · {stats.weekRecaps[0].playCount} plays ·{" "}
-            {formatLongDuration(stats.weekRecaps[0].listeningMs)}
-          </p>
-        ) : null}
-      </PageShell>
-    );
-  }
+      </div>
+    </StoryCard>
+  );
+}
 
-  if (page === 5) {
-    const maxPlays = Math.max(1, ...stats.weekdayActivity.map((day) => day.playCount));
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em]">Listening rhythm</h2>
-        <div className="mt-5 flex flex-1 flex-col justify-center">
-          <div className="flex h-32 items-end justify-between gap-2">
-            {stats.weekdayActivity.map((day) => (
-              <div key={day.dayOfWeek} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
-                <span className="text-[10px] tabular-nums" style={{ color: theme.secondary }}>
+function WrappedRhythm({ stats, rangeLabel }: { stats: WrappedStats; rangeLabel: string }) {
+  const maxPlays = Math.max(1, ...stats.weekdayActivity.map((day) => day.playCount));
+  const activeDay = stats.mostActiveDay;
+  const activeHour = stats.mostActiveHour;
+  return (
+    <StoryCard
+      index={5}
+      tag="Rhythm"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">
+          Listening rhythm
+        </h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          Plays by weekday in {rangeLabel || "this period"}
+        </p>
+      </div>
+
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5">
+        <div
+          data-story-item
+          className="flex min-h-0 flex-1 items-stretch gap-1.5"
+        >
+          {stats.weekdayActivity.map((day) => {
+            const heightPercent =
+              day.playCount === 0 ? 4 : Math.max(10, (day.playCount / maxPlays) * 100);
+            return (
+              <div
+                key={day.dayOfWeek}
+                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+              >
+                <span
+                  className="text-[9px] font-semibold tabular-nums"
+                  style={{ color: "var(--wrapped-secondary)" }}
+                >
                   {day.playCount}
                 </span>
-                <div
-                  className="w-full rounded-t-small"
-                  style={{
-                    height: `${Math.max(4, (day.playCount / maxPlays) * 100)}%`,
-                    backgroundColor: theme.text,
-                    opacity: day.playCount === 0 ? 0.16 : 0.9,
-                  }}
-                />
-                <span className="text-[10px]" style={{ color: theme.secondary }}>
-                  {day.label}
-                </span>
+                <div className="flex min-h-0 w-full flex-1 items-end justify-center">
+                  <div
+                    className="flex h-full w-full rounded-t-[6px]"
+                    style={{
+                      height: `${heightPercent}%`,
+                      backgroundColor:
+                        day.playCount === 0
+                          ? "var(--wrapped-track)"
+                          : "var(--wrapped-bar)",
+                    }}
+                  />
+                  <span
+                    className="text-[9px] font-semibold"
+                    style={{ color: "var(--wrapped-secondary)" }}
+                  >
+                    {day.label}
+                  </span>
+                </div>
               </div>
-            ))}
+            );
+          })}
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-xs" style={{ color: "var(--wrapped-secondary)" }}>
+            No weekday activity recorded.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div
+            data-story-item
+            className="rounded-[22px] p-3.5"
+            style={{
+              backgroundColor: "var(--wrapped-lilac)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <p className="text-[10px] font-bold">Most active day</p>
+            <p className="mt-2 text-[24px] font-black leading-none tracking-[-0.04em]">
+              {activeDay ? activeDay.label : "None"}
+            </p>
+            <p className="mt-1.5 text-[10px] font-semibold opacity-75">
+              {activeDay
+                ? `${formatCount(activeDay.playCount)} ${activeDay.playCount === 1 ? "play" : "plays"} · ${formatLongDuration(activeDay.listeningMs)}`
+                : "No plays recorded"}
+            </p>
           </div>
-          <div className="mt-6 space-y-2">
-            <div
-              className="rounded-large p-3"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <p className="text-[11px]" style={{ color: theme.secondary }}>
-                Most active day
-              </p>
-              <p className="mt-0.5 text-sm font-medium">
-                {stats.mostActiveDay ? `${stats.mostActiveDay.label} · ${stats.mostActiveDay.playCount} plays` : "No plays yet"}
-              </p>
-            </div>
-            <div
-              className="rounded-large p-3"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <p className="text-[11px]" style={{ color: theme.secondary }}>
-                Peak hour
-              </p>
-              <p className="mt-0.5 text-sm font-medium">
-                {stats.mostActiveHour
-                  ? `${String(stats.mostActiveHour.hour).padStart(2, "0")}:00 · ${stats.mostActiveHour.playCount} plays`
-                  : "No plays yet"}
-              </p>
-            </div>
+          <div
+            data-story-item
+            className="rounded-[22px] p-3.5"
+            style={{
+              backgroundColor: "var(--wrapped-orange)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <p className="text-[10px] font-bold">Peak hour</p>
+            <p className="mt-2 text-[24px] font-black leading-none tracking-[-0.04em] tabular-nums">
+              {activeHour ? `${String(activeHour.hour).padStart(2, "0")}:00` : "None"}
+            </p>
+            <p className="mt-1.5 text-[10px] font-semibold opacity-75">
+              {activeHour
+                ? `${formatCount(activeHour.playCount)} ${activeHour.playCount === 1 ? "play" : "plays"}`
+                : "No plays recorded"}
+            </p>
           </div>
         </div>
-      </PageShell>
-    );
-  }
+      </div>
+    </StoryCard>
+  );
+}
 
-  if (page === 6) {
-    const comparison = stats.comparison;
-    const hasDelta =
-      comparison.listenDeltaPercent !== null || comparison.listeningDeltaPercent !== null;
-    return (
-      <PageShell theme={theme} index={page} pageRef={pageRef}>
-        <h2 className="text-2xl font-semibold tracking-[-0.02em]">Then and now</h2>
-        <p className="mt-1 text-xs" style={{ color: theme.secondary }}>
-          Previous equal period
+function WrappedComparison({ stats, rangeLabel }: { stats: WrappedStats; rangeLabel: string }) {
+  const comparison = stats.comparison;
+  const listenDelta = comparison.listenDeltaPercent;
+  const timeDelta = comparison.listeningDeltaPercent;
+  const heroText =
+    listenDelta !== null
+      ? `${listenDelta > 0 ? "+" : ""}${listenDelta}%`
+      : formatCount(comparison.currentListens);
+  return (
+    <StoryCard
+      index={6}
+      tag="Then and now"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">Then and now</h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          Against the previous equal period
         </p>
-        {!hasDelta ? (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="text-sm font-medium">No previous period to compare</p>
-            <p className="mt-1.5 max-w-[28ch] text-xs leading-relaxed" style={{ color: theme.secondary }}>
-              No plays were recorded in the previous period.
-            </p>
-            <div
-              className="mt-5 w-full rounded-large p-3.5"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <p className="text-3xl font-semibold tabular-nums">{comparison.currentListens}</p>
-              <p className="mt-1 text-[11px]" style={{ color: theme.secondary }}>
-                plays this period
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-5 flex flex-1 flex-col justify-center gap-3">
-            <div
-              className="rounded-large p-4"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <p className="text-[11px]" style={{ color: theme.secondary }}>
-                Plays
-              </p>
-              <p className="mt-1 text-3xl font-semibold tabular-nums">
-                {comparison.currentListens}
-                <span className="ml-2 text-sm font-medium" style={{ color: theme.secondary }}>
-                  vs {comparison.previousListens}
-                </span>
-              </p>
-              {comparison.listenDeltaPercent !== null ? (
-                <p className="mt-1.5 text-xs" style={{ color: theme.secondary }}>
-                  {comparison.listenDeltaPercent > 0 ? "+" : ""}
-                  {comparison.listenDeltaPercent}% change in plays
-                </p>
-              ) : null}
-            </div>
-            <div
-              className="rounded-large p-4"
-              style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
-            >
-              <p className="text-[11px]" style={{ color: theme.secondary }}>
-                Listening time
-              </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {formatLongDuration(comparison.currentListeningMs)}
-                <span className="ml-2 text-sm font-medium" style={{ color: theme.secondary }}>
-                  vs {formatLongDuration(comparison.previousListeningMs)}
-                </span>
-              </p>
-              {comparison.listeningDeltaPercent !== null ? (
-                <p className="mt-1.5 text-xs" style={{ color: theme.secondary }}>
-                  {comparison.listeningDeltaPercent > 0 ? "+" : ""}
-                  {comparison.listeningDeltaPercent}% change in listening time
-                </p>
-              ) : null}
-            </div>
-          </div>
-        )}
-      </PageShell>
-    );
-  }
+      </div>
 
+      <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5">
+        <div
+          data-story-item
+          className="flex min-h-0 flex-1 flex-col justify-between rounded-[26px] p-4"
+          style={{
+            backgroundColor: "var(--wrapped-blue)",
+            color: "var(--wrapped-on-blue)",
+          }}
+        >
+          {listenDelta !== null ? (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold">Change in plays</span>
+                <span
+                  className="rounded-full px-2 py-1 text-[10px] font-bold"
+                  style={{ backgroundColor: "rgb(255 255 255 / 0.16)" }}
+                >
+                  vs previous
+                </span>
+              </div>
+              <p
+                className={cn(
+                  "font-black leading-[0.84] tracking-[-0.06em] tabular-nums",
+                  heroText.length <= 3
+                    ? "text-[76px]"
+                    : heroText.length <= 4
+                      ? "text-[64px]"
+                      : "text-[50px]",
+                )}
+              >
+                {heroText}
+              </p>
+              <p className="text-[11px] font-semibold opacity-85">
+                {formatCount(comparison.currentListens)} plays,{" "}
+                {listenDelta > 0 ? "up from" : listenDelta < 0 ? "down from" : "same as"}{" "}
+                {formatCount(comparison.previousListens)}
+              </p>
+            </>
+          ) : (
+            <>
+              <span className="text-[11px] font-bold">Plays this period</span>
+              <p
+                className={cn(
+                  "font-black leading-[0.84] tracking-[-0.06em] tabular-nums",
+                  heroText.length <= 3
+                    ? "text-[76px]"
+                    : heroText.length <= 4
+                      ? "text-[64px]"
+                      : "text-[50px]",
+                )}
+              >
+                {heroText}
+              </p>
+              <p className="text-[11px] font-semibold opacity-85">
+                No plays in the previous period to compare
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div
+            data-story-item
+            className="rounded-[22px] p-3.5"
+            style={{
+              backgroundColor: "var(--wrapped-pink)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <p className="text-[10px] font-bold">Listening time</p>
+            <p className="mt-2 text-[19px] font-black leading-tight tracking-[-0.02em] tabular-nums">
+              {formatLongDuration(comparison.currentListeningMs)}
+            </p>
+            <p className="mt-1.5 text-[10px] font-semibold opacity-75">
+              {timeDelta !== null
+                ? `${timeDelta > 0 ? "+" : ""}${timeDelta}% vs previous`
+                : "This period"}
+            </p>
+          </div>
+          <div
+            data-story-item
+            className="rounded-[22px] p-3.5"
+            style={{
+              backgroundColor: "var(--wrapped-lilac)",
+              color: "var(--wrapped-on-accent)",
+            }}
+          >
+            <p className="text-[10px] font-bold">Listening before</p>
+            <p className="mt-2 text-[19px] font-black leading-tight tracking-[-0.02em] tabular-nums">
+              {formatLongDuration(comparison.previousListeningMs)}
+            </p>
+            <p className="mt-1.5 text-[10px] font-semibold opacity-75">Previous period</p>
+          </div>
+        </div>
+      </div>
+    </StoryCard>
+  );
+}
+
+function WrappedPersonality({ stats, rangeLabel }: { stats: WrappedStats; rangeLabel: string }) {
   const personality = stats.personality;
   return (
-    <PageShell theme={theme} index={page} pageRef={pageRef}>
-      <h2 className="text-2xl font-semibold tracking-[-0.02em]">Listening personality</h2>
+    <StoryCard
+      index={7}
+      tag="Personality"
+      footer={rangeLabel || "Recorded on this device"}
+    >
+      <div data-story-item>
+        <h2 className="text-[26px] font-black leading-none tracking-[-0.04em]">
+          Listening personality
+        </h2>
+        <p
+          className="mt-1.5 text-[11px] font-medium"
+          style={{ color: "var(--wrapped-secondary)" }}
+        >
+          Based on plays recorded in this period
+        </p>
+      </div>
+
       {personality ? (
-        <div className="flex flex-1 flex-col justify-center">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5">
           <div
-            className="rounded-large p-4"
-            style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
+            data-story-item
+            className="flex min-h-0 flex-1 flex-col justify-center rounded-[26px] p-4"
+            style={{
+              backgroundColor: "var(--wrapped-lime)",
+              color: "var(--wrapped-on-accent)",
+            }}
           >
-            <p className="text-[11px]" style={{ color: theme.secondary }}>
-              Based on your plays
+            <p className="text-[11px] font-bold">
+              From {formatCount(stats.totalListens)}{" "}
+              {stats.totalListens === 1 ? "play" : "plays"}
             </p>
-            <p className="mt-2 text-2xl font-semibold leading-tight tracking-[-0.02em]">{personality.title}</p>
-            <p className="mt-2.5 text-sm leading-relaxed" style={{ color: theme.secondary }}>
+            <p className="mt-2 break-words text-[34px] font-black leading-[0.95] tracking-[-0.045em]">
+              {personality.title}
+            </p>
+          </div>
+          <div
+            data-story-item
+            className="rounded-[22px] p-4"
+            style={{ backgroundColor: "var(--wrapped-card)" }}
+          >
+            <p className="text-[12px] font-medium leading-relaxed">
               {personality.description}
             </p>
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <p className="text-sm font-medium">Personality is still locked</p>
-          <p className="mt-1.5 max-w-[28ch] text-xs leading-relaxed" style={{ color: theme.secondary }}>
-            Needs at least 5 recorded plays in this period.
-          </p>
+        <div className="mt-3 flex min-h-0 flex-1 flex-col gap-2.5">
           <div
-            className="mt-5 w-full rounded-large p-3.5"
-            style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}` }}
+            data-story-item
+            className="flex min-h-0 flex-1 flex-col justify-center rounded-[26px] p-4"
+            style={{
+              backgroundColor: "var(--wrapped-pink)",
+              color: "var(--wrapped-on-accent)",
+            }}
           >
-            <p className="text-2xl font-semibold tabular-nums">
-              {stats.totalListens} / 5
+            <p className="text-[11px] font-bold">Unlocks at 5 recorded plays</p>
+            <p className="mt-2 flex items-baseline gap-1.5 font-black leading-none tracking-[-0.06em] tabular-nums">
+              <span className="text-[64px]">{formatCount(stats.totalListens)}</span>
+              <span className="text-[22px] opacity-70">/ 5</span>
             </p>
-            <p className="mt-1 text-[11px]" style={{ color: theme.secondary }}>
+            <p className="mt-2 text-[11px] font-semibold opacity-75">
               plays recorded this period
+            </p>
+          </div>
+          <div
+            data-story-item
+            className="rounded-[22px] p-4"
+            style={{ backgroundColor: "var(--wrapped-card)" }}
+          >
+            <p className="text-[12px] font-medium leading-relaxed">
+              Keep listening in this period to unlock your listening personality.
             </p>
           </div>
         </div>
       )}
-    </PageShell>
+    </StoryCard>
   );
+}
+
+function WrappedPage({
+  page,
+  stats,
+  rangeLabel,
+  rangeKind,
+  playlistsCount,
+  profile,
+}: {
+  page: number;
+  stats: WrappedStats;
+  rangeLabel: string;
+  rangeKind: RangeKind;
+  playlistsCount: number;
+  profile: UserProfile | null;
+}) {
+  switch (page) {
+    case 0:
+      return <WrappedCover stats={stats} rangeLabel={rangeLabel} rangeKind={rangeKind} profile={profile} />;
+    case 1:
+      return <WrappedSongs stats={stats} rangeLabel={rangeLabel} />;
+    case 2:
+      return <WrappedArtists stats={stats} rangeLabel={rangeLabel} />;
+    case 3:
+      return <WrappedAlbums stats={stats} rangeLabel={rangeLabel} />;
+    case 4:
+      return (
+        <WrappedNumbers
+          stats={stats}
+          rangeLabel={rangeLabel}
+          playlistsCount={playlistsCount}
+        />
+      );
+    case 5:
+      return <WrappedRhythm stats={stats} rangeLabel={rangeLabel} />;
+    case 6:
+      return <WrappedComparison stats={stats} rangeLabel={rangeLabel} />;
+    default:
+      return <WrappedPersonality stats={stats} rangeLabel={rangeLabel} />;
+  }
 }
 
 export function WrappedScreen() {
   const back = useAppStore((state) => state.back);
+  const profile = useAppStore((state) => state.profile);
   const settings = useAppStore((state) => state.settings);
   const updateSettings = useAppStore((state) => state.updateSettings);
   const playlistsCount = useAppStore((state) => state.playlists.length);
@@ -501,51 +1174,35 @@ export function WrappedScreen() {
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportedBlobs, setExportedBlobs] = useState<File[]>([]);
   const [shareSupported, setShareSupported] = useState(false);
   const [savedPaths, setSavedPaths] = useState<string[]>([]);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const closingRef = useRef(false);
   const exportRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const stageRef = useRef<HTMLDivElement | null>(null);
   const pageStageRef = useRef<HTMLDivElement | null>(null);
-  const previousPageRef = useRef(0);
+  const previousPageRef = useRef(-1);
   const reducedMotion = useMotionReduced();
+  const reducedOnMountRef = useRef(reducedMotion);
 
   const theme: WrappedTheme = settings.wrappedTheme;
-  const palette = useMemo(() => pageTheme(theme), [theme]);
-
-  useIsomorphicLayoutEffect(() => {
-    const element = pageStageRef.current;
-    const previous = previousPageRef.current;
-    previousPageRef.current = page;
-    if (!element || reducedMotion || previous === page) {
-      return;
-    }
-    const direction = page > previous ? 1 : -1;
-    const tween = gsap.fromTo(
-      element,
-      { x: direction * 48, opacity: 0, scale: 0.985 },
-      {
-        x: 0,
-        opacity: 1,
-        scale: 1,
-        duration: 0.42,
-        ease: "power3.out",
-        clearProps: "opacity,transform",
-      },
-    );
-    return () => {
-      tween.kill();
-    };
-  }, [page, reducedMotion]);
+  const stageExportBackground = theme === "ink" ? "#090909" : "#F5F5F5";
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setStats(null);
+    setRangeLabel("");
     setExportedBlobs([]);
     setSavedPaths([]);
+    setShareSupported(false);
+    setPage(0);
+    previousPageRef.current = -1;
     const startMs = range === "custom" ? dateInputToMs(customStart, false) : null;
     const endMs = range === "custom" ? dateInputToMs(customEnd, true) : null;
     Promise.all([
@@ -558,7 +1215,6 @@ export function WrappedScreen() {
         }
         setStats(result);
         setRangeLabel(label);
-        setPage(0);
         setLoading(false);
       })
       .catch((err) => {
@@ -575,22 +1231,145 @@ export function WrappedScreen() {
 
   const hasData = Boolean(stats && stats.totalListens > 0);
 
-  const goToPage = useCallback(
-    (next: number) => {
-      setPage(Math.max(0, Math.min(PAGE_COUNT - 1, next)));
-    },
-    [],
-  );
+  useIsomorphicLayoutEffect(() => {
+    closeButtonRef.current?.focus({ preventScroll: true });
+    const root = rootRef.current;
+    if (!root || reducedOnMountRef.current || prefersReducedMotion()) {
+      return;
+    }
+    const tween = gsap.fromTo(
+      root,
+      { opacity: 0, y: 24, scale: 0.975 },
+      {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        duration: 0.48,
+        ease: "power3.out",
+        clearProps: "opacity,transform",
+      },
+    );
+    return () => {
+      tween.kill();
+      gsap.set(root, { clearProps: "opacity,transform" });
+    };
+  }, []);
 
+  useIsomorphicLayoutEffect(() => {
+    const stage = pageStageRef.current;
+    if (!stage || loading || error || !stats || !hasData) {
+      return;
+    }
+    const previous = previousPageRef.current;
+    if (reducedMotion) {
+      previousPageRef.current = page;
+      gsap.set(stage, { clearProps: "opacity,transform" });
+      return;
+    }
+    if (previous === page) {
+      return;
+    }
+    const forward = previous < 0 ? true : page > previous;
+    previousPageRef.current = page;
+    const items = Array.from(stage.querySelectorAll<HTMLElement>("[data-story-item]"));
+    const timeline = gsap.timeline();
+    timeline.fromTo(
+      stage,
+      { x: forward ? 44 : -44, opacity: 0.2, scale: 0.985 },
+      {
+        x: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.42,
+        ease: "power3.out",
+        clearProps: "opacity,transform",
+      },
+    );
+    if (items.length > 0) {
+      timeline.fromTo(
+        items,
+        { y: 12, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.34,
+          stagger: 0.05,
+          ease: "power3.out",
+          clearProps: "opacity,transform",
+        },
+        0.05,
+      );
+    }
+    return () => {
+      timeline.kill();
+      gsap.set(stage, { clearProps: "opacity,transform" });
+      gsap.set(items, { clearProps: "opacity,transform" });
+    };
+  }, [page, loading, error, stats, hasData, reducedMotion]);
+
+  const goToPage = useCallback((next: number) => {
+    setPage(Math.max(0, Math.min(PAGE_COUNT - 1, next)));
+  }, []);
+
+  const closeStory = useCallback(() => {
+    if (closingRef.current) {
+      return;
+    }
+    const root = rootRef.current;
+    if (!root || reducedMotion || prefersReducedMotion()) {
+      back();
+      return;
+    }
+    closingRef.current = true;
+    gsap.killTweensOf(root);
+    gsap.to(root, {
+      opacity: 0,
+      y: 18,
+      scale: 0.98,
+      duration: 0.26,
+      ease: "power2.in",
+      onComplete: () => {
+        back();
+      },
+    });
+  }, [back, reducedMotion]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (settingsOpen) {
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeStory();
+        return;
+      }
+      if (loading || !stats || !hasData || error) {
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setPage((current) => Math.min(PAGE_COUNT - 1, current + 1));
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setPage((current) => Math.max(0, current - 1));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [settingsOpen, closeStory, loading, stats, hasData, error]);
+
+  // Export only on demand - lazy render html-to-image
   async function exportImages() {
-    if (!stats || exporting) {
+    if (!stats || exporting || !hasData) {
       return;
     }
     setExporting(true);
     setSavedPaths([]);
     setExportedBlobs([]);
     try {
-      const stage = stageRef.current;
+      // Render each page canvas on demand
+      const stage = rootRef.current;
       if (!stage) {
         throw new Error("Wrapped export view is not ready.");
       }
@@ -608,13 +1387,13 @@ export function WrappedScreen() {
         try {
           dataUrl = await toPng(node, {
             pixelRatio: 3,
-            backgroundColor: palette.bg,
+            backgroundColor: stageExportBackground,
             cacheBust: true,
           });
         } catch {
           dataUrl = await toPng(node, {
             pixelRatio: 3,
-            backgroundColor: palette.bg,
+            backgroundColor: stageExportBackground,
             cacheBust: true,
             filter: (domNode) => {
               if (domNode instanceof HTMLImageElement && /^https?:/i.test(domNode.src)) {
@@ -681,274 +1460,162 @@ export function WrappedScreen() {
   }
 
   const showPages = Boolean(stats && hasData && !loading && !error);
-  const showAside = loading || showPages;
+  const canExport = Boolean(stats && hasData && !loading && !error && !exporting);
 
   return (
-    <Page width="wide">
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <IconButton icon={faArrowLeft} label="Back" onClick={back} />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[22px] font-bold tracking-[-0.02em] text-ink sm:text-2xl">OMO Wrapped</h1>
-          <p className="text-xs text-ink-tertiary">Built only from plays recorded on this device</p>
-        </div>
-        <div className="glass-button flex rounded-full p-0.5" role="group" aria-label="Wrapped theme">
-          {(["ink", "paper"] as WrappedTheme[]).map((option) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => updateSettings({ wrappedTheme: option })}
-              className={cn(
-                "min-h-[44px] rounded-full px-3.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-                theme === option ? "glass-active text-ink" : "text-ink-secondary hover:text-ink",
-              )}
-              aria-pressed={theme === option}
-            >
-              {option === "ink" ? "Ink" : "Paper"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="omo-scroll mb-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Wrapped period">
-        {RANGE_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => setRange(option.value)}
-            className={cn(
-              "omo-press min-h-[44px] shrink-0 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-              range === option.value ? "glass-active text-ink" : "glass-button text-ink",
-            )}
-            aria-pressed={range === option.value}
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="OMO Wrapped"
+      data-wrapped-theme={theme}
+      className="wrapped-scope fixed inset-0 z-[80] flex flex-col overflow-hidden"
+    >
+      <header className="mx-auto flex w-full max-w-[1120px] shrink-0 items-center gap-2 px-4 pb-1 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={closeStory}
+          aria-label="Back"
+          title="Back"
+          className="wrapped-focus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-transform active:scale-95"
+          style={{
+            backgroundColor: "var(--wrapped-card)",
+            borderColor: "var(--wrapped-line)",
+            color: "var(--wrapped-text)",
+          }}
+        >
+          <Icon icon={faArrowLeft} className="h-4 w-4" />
+        </button>
+        <div className="min-w-0 flex-1 px-1">
+          <p className="truncate text-sm font-black tracking-[-0.02em]">OMO Wrapped</p>
+          <p
+            className="truncate text-[11px] font-medium"
+            style={{ color: "var(--wrapped-secondary)" }}
           >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
-      {range === "custom" ? (
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="space-y-1.5 text-xs text-ink-secondary">
-            <span className="block font-medium">Start date</span>
-            <input
-              type="date"
-              value={customStart}
-              max={customEnd}
-              onChange={(event) => setCustomStart(event.target.value)}
-              className="min-h-[48px] w-full rounded-medium glass px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
-            />
-          </label>
-          <label className="space-y-1.5 text-xs text-ink-secondary">
-            <span className="block font-medium">End date</span>
-            <input
-              type="date"
-              value={customEnd}
-              min={customStart}
-              onChange={(event) => setCustomEnd(event.target.value)}
-              className="min-h-[48px] w-full rounded-medium glass px-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-ink/25"
-            />
-          </label>
+            {rangeLabel || "Your listening story"}
+          </p>
         </div>
-      ) : null}
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label="Story settings"
+          title="Story settings"
+          className="wrapped-focus inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-transform active:scale-95"
+          style={{
+            backgroundColor: "var(--wrapped-card)",
+            borderColor: "var(--wrapped-line)",
+            color: "var(--wrapped-text)",
+          }}
+        >
+          <Icon icon={faSliders} className="h-4 w-4" />
+        </button>
+      </header>
 
-      <div
-        className={cn(
-          "lg:grid lg:items-start lg:gap-8",
-          showAside && "lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]",
-        )}
-      >
-        <div className="min-w-0">
-          {loading ? (
-            <div className="mx-auto w-full max-w-[400px]" role="status" aria-live="polite" aria-busy="true">
-              <span className="sr-only">Building your Wrapped</span>
-              <Skeleton className="aspect-[9/15] w-full rounded-[22px]" />
-              <div className="mt-4 flex items-center justify-between gap-2" aria-hidden="true">
-                <Skeleton className="h-11 w-11 rounded-full" />
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-11 w-11 rounded-full" />
-              </div>
-              <div className="mt-2 flex gap-1.5" aria-hidden="true">
-                {Array.from({ length: PAGE_COUNT }).map((_, index) => (
-                  <Skeleton key={index} className="h-11 w-11 shrink-0 rounded-full" />
-                ))}
-              </div>
-            </div>
-          ) : error ? (
-            <div className="mx-auto w-full max-w-[520px]">
-              <ErrorState message={error} onRetry={() => setRevision((value) => value + 1)} />
-            </div>
-          ) : !stats || !hasData ? (
-            <div className="mx-auto w-full max-w-[520px]">
-              <EmptyState
-                icon={faChartSimple}
-                title="No plays in this period"
-                description="Play a few tracks to build this range."
-              />
-            </div>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Page indicator */}
+        <div className="mx-auto flex w-full max-w-[1120px] shrink-0 items-center gap-2 px-4 pb-1 text-[11px] font-medium tracking-[-0.02em] text-ink-secondary">
+          <span>Page {page + 1} of {PAGE_COUNT}</span>
+          {showPages && (
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.min(PAGE_COUNT - 1, p + 1))}
+              aria-label="Next page"
+              className="rounded-full px-2 py-1 bg-ink/5 hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+            >
+              →
+            </button>
+          )}
+          {page > 0 && (
+            <button
+              type="button"
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              aria-label="Previous page"
+              className="rounded-full px-2 py-1 bg-ink/5 hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+            >
+              ←
+            </button>
+          )}
+        </div>
+
+        {/* Main content area */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {showPages ? (
+            <WrappedPage
+              page={page}
+              stats={stats as WrappedStats}
+              rangeLabel={rangeLabel}
+              rangeKind={range}
+              playlistsCount={playlistsCount}
+              profile={profile}
+            />
           ) : (
-            <div className="mx-auto w-full max-w-[400px]">
-              <div className="relative aspect-[9/15] w-full overflow-hidden rounded-[22px] bg-bg shadow-2xl">
-                <div ref={pageStageRef} className="h-full w-full">
-                  <WrappedPage
-                    stats={stats}
-                    rangeLabel={rangeLabel}
-                    page={page}
-                    theme={palette}
-                    playlistsCount={playlistsCount}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => goToPage(page - 1)}
-                  disabled={page === 0}
-                  aria-label="Previous Wrapped page"
-                  className="glass-button omo-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-                >
-                  <Icon icon={faChevronLeft} className="h-4 w-4" />
-                </button>
-                <span className="text-xs font-medium tabular-nums text-ink-secondary" aria-live="polite">
-                  Page {page + 1} of {PAGE_COUNT}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => goToPage(page + 1)}
-                  disabled={page === PAGE_COUNT - 1}
-                  aria-label="Next Wrapped page"
-                  className="glass-button omo-press inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40"
-                >
-                  <Icon icon={faChevronRight} className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="omo-scroll mt-2 flex gap-1.5 overflow-x-auto pb-1">
-                {Array.from({ length: PAGE_COUNT }).map((_, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    onClick={() => goToPage(index)}
-                    aria-label={`Go to page ${index + 1}`}
-                    aria-current={index === page ? "page" : undefined}
-                    className={cn(
-                      "omo-press h-11 w-11 shrink-0 rounded-full text-xs font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40",
-                      index === page ? "glass-active text-ink" : "glass-button text-ink-secondary hover:text-ink",
-                    )}
-                  >
-                    {index + 1}
-                  </button>
-                ))}
-              </div>
+            <div className="flex-1 flex items-center justify-center p-8">
+              <p className="text-ink-secondary">Select a range to view your wrapped data</p>
             </div>
           )}
         </div>
 
-        {showAside ? (
-          <aside className="glass-strong mt-6 rounded-[24px] p-4 sm:p-5 lg:sticky lg:top-2 lg:mt-0">
-            {loading ? (
-              <div className="space-y-4" aria-hidden="true">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-3 w-full" />
-                <Skeleton className="h-11 w-full rounded-full" />
-                <Skeleton className="h-11 w-full rounded-full" />
-                <Skeleton className="h-24 w-full rounded-[18px]" />
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div>
-                  <p className="text-sm font-semibold text-ink">Export</p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-ink-tertiary">
-                    1080 × 1800 PNG per page. Saved on this device.
-                  </p>
-                </div>
-
-                <div className="space-y-2.5">
-                  <GlassButton className="w-full" variant="primary" onClick={() => void exportImages()} loading={exporting}>
-                    {exporting ? null : <Icon icon={faDownload} className="h-4 w-4" />}
-                    {exporting ? "Rendering pages" : "Export all 8 pages"}
-                  </GlassButton>
-                  {shareSupported && exportedBlobs.length > 0 ? (
-                    <GlassButton className="w-full" variant="secondary" onClick={() => void shareImages()}>
-                      <Icon icon={faShareNodes} className="h-3.5 w-3.5" />
-                      Share images
-                    </GlassButton>
-                  ) : null}
-                </div>
-
-                {savedPaths.length > 0 ? (
-                  <p className="rounded-medium glass px-3 py-2.5 text-center text-[11px] leading-relaxed text-ink-secondary">
-                    Saved {savedPaths.length} images with OMO branding.
-                  </p>
-                ) : null}
-
-                {stats && (stats.weekRecaps.length > 0 || stats.monthRecaps.length > 0) ? (
-                  <div className="glass rounded-[18px] p-4">
-                    <h2 className="text-sm font-semibold text-ink">Recap history</h2>
-                    <div className="mt-3 grid grid-cols-2 gap-3">
-                      <div>
-                        <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent weeks</p>
-                        <ul className="space-y-1.5">
-                          {stats.weekRecaps.slice(0, 4).map((item) => (
-                            <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
-                              <span className="block font-medium text-ink">{item.label}</span>
-                              {item.playCount} plays · {formatLongDuration(item.listeningMs)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                      <div>
-                        <p className="mb-1.5 text-[11px] text-ink-tertiary">Recent months</p>
-                        <ul className="space-y-1.5">
-                          {stats.monthRecaps.slice(0, 4).map((item) => (
-                            <li key={item.label} className="text-xs leading-relaxed text-ink-secondary">
-                              <span className="block font-medium text-ink">{item.label}</span>
-                              {item.playCount} plays · {formatLongDuration(item.listeningMs)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </aside>
-        ) : null}
-      </div>
-
-      {showPages && stats ? (
-        <div
-          ref={stageRef}
-          aria-hidden="true"
-          style={{
-            position: "fixed",
-            left: "-2000px",
-            top: 0,
-            width: 360,
-            pointerEvents: "none",
-            opacity: 0.01,
-          }}
-        >
-          {Array.from({ length: PAGE_COUNT }).map((_, index) => (
-            <div
-              key={index}
-              ref={(element) => {
-                exportRefs.current[index] = element;
-              }}
-              style={{ width: 360, height: 600, marginBottom: 12 }}
+        {/* Bottom controls */}
+        <div className="mx-auto flex w-full max-w-[1120px] shrink-0 items-center gap-2 px-4 pb-3 pt-2 border-t border-ink/5">
+          {canExport ? (
+            <button
+              type="button"
+              onClick={exportImages}
+              aria-label="Export Wrapped images"
+              title="Export Wrapped images"
+              className="flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-medium text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 transition-colors"
             >
-              <WrappedPage
-                stats={stats}
-                rangeLabel={rangeLabel}
-                page={index}
-                theme={palette}
-                playlistsCount={playlistsCount}
-              />
+              <Icon icon={faDownload} className="h-4 w-4" />
+              Export
+            </button>
+          ) : (
+            <GlassButton variant="secondary" size="sm" disabled>
+              <Icon icon={faDownload} className="h-3.5 w-3.5" /> Export
+            </GlassButton>
+          )}
+
+          {showPages ? (
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Story settings"
+                title="Story settings"
+                className="flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-medium text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 transition-colors"
+              >
+                <Icon icon={faSliders} className="h-3.5 w-3.5" />
+                Settings
+              </button>
+              <button
+                type="button"
+                onClick={() => setRange("custom")}
+                aria-label="Custom range"
+                title="Custom range"
+                className="flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-medium text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 transition-colors"
+              >
+                <Icon icon={faChevronRight} className="h-3.5 w-3.5" />
+                Custom
+              </button>
             </div>
-          ))}
+          ) : null}
+
+          {showPages ? (
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={shareImages}
+                aria-label="Share Wrapped images"
+                title="Share Wrapped images"
+                className="flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-medium text-ink hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/30 transition-colors"
+              >
+                <Icon icon={faShareNodes} className="h-3.5 w-3.5" />
+                Share
+              </button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
-    </Page>
+      </div>
+    </div>
   );
 }

@@ -14,7 +14,7 @@ fn extension_for(mime: &str) -> Option<&'static str> {
     }
 }
 
-fn mime_for(path: &Path) -> &'static str {
+pub fn mime_for(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).unwrap_or("") {
         "jpg" | "jpeg" => "image/jpeg",
         "png" => "image/png",

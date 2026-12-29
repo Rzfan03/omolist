@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { bridge } from "./bridge";
-import { inferFromFileName, parseId3, readAudioDuration } from "./metadata";
+import { inferFromFileName, parseAudioMetadata, readAudioDuration } from "./metadata";
 import { playerEngine } from "./player";
 import type {
   Album,
@@ -47,6 +47,18 @@ const TAB_ORDER: Record<TabName, number> = {
   profile: 3,
 };
 
+export const ONBOARDING_STEP_ORDER = [
+  "welcome",
+  "taste",
+  "look",
+  "library",
+  "ready",
+  "profile",
+  "done",
+] as const;
+
+export type OnboardingStep = (typeof ONBOARDING_STEP_ORDER)[number];
+
 export interface QueueItem {
   uid: string;
   song: Song;
@@ -79,6 +91,7 @@ export function defaultSettings(): AppSettings {
     lyricsAnimationIntensity: 0.6,
     lyricsActivePosition: 0.42,
     wrappedTheme: "ink",
+    preferredGenres: [],
     homeOrder: ["recent", "continue", "quick", "songs", "albums", "artists", "added"],
     homeHidden: [],
     equalizerEnabled: false,
@@ -125,6 +138,7 @@ interface AppState {
   routeHistory: Route[];
   routeDirection: RouteDirection;
   routeKey: number;
+  onboardingStep: OnboardingStep;
   addToPlaylistSong: Song | null;
   toasts: ToastMessage[];
 
@@ -133,7 +147,13 @@ interface AppState {
   refreshLibrary: () => Promise<void>;
   refreshHistory: () => Promise<void>;
   refreshSearchHistory: () => Promise<void>;
-  createProfile: (username: string, displayName: string, bio: string) => Promise<void>;
+  createProfile: (
+    username: string,
+    displayName: string,
+    bio: string,
+    avatarUri?: string | null,
+    bannerUri?: string | null,
+  ) => Promise<void>;
   updateProfile: (input: {
     username: string | null;
     displayName: string | null;
@@ -187,6 +207,7 @@ interface AppState {
   removeSearchHistory: (id: number) => Promise<void>;
   clearSearchHistory: () => Promise<void>;
 
+  setOnboardingStep: (step: OnboardingStep) => void;
   navigate: (route: Route) => void;
   switchTab: (route: Route) => void;
   back: () => void;
@@ -201,6 +222,7 @@ let toastCounter = 0;
 let loadToken = 0;
 let historyRecordToken = 0;
 let playerWired = false;
+let autoRetryAvailable = true;
 let queuePersistTimer: number | null = null;
 let queuePersistWarned = false;
 let settingsSaveTimer: number | null = null;
@@ -273,6 +295,19 @@ function ensurePlayerWired() {
       handleTrackEnded();
     },
     onError: (message) => {
+      const state = useAppStore.getState();
+      const item = state.queue[state.currentIndex];
+      if (state.sourceKind === "remote" && autoRetryAvailable && item) {
+        autoRetryAvailable = false;
+        useAppStore.setState({ loadingTrack: true, playbackError: null, playing: false });
+        void loadCurrent(state.currentIndex, {
+          autoplay: true,
+          startAtMs: state.positionMs,
+          skipFinalize: true,
+          isRetry: true,
+        });
+        return;
+      }
       useAppStore.setState({ playbackError: message, playing: false, loadingTrack: false });
     },
     onLoading: (loading) => {
@@ -364,7 +399,10 @@ function applyQueueState(queue: QueueItem[], currentIndex: number, shuffle: bool
   scheduleQueuePersist();
 }
 
-async function loadCurrent(index: number, options: { autoplay: boolean; startAtMs?: number; skipFinalize?: boolean }) {
+async function loadCurrent(
+  index: number,
+  options: { autoplay: boolean; startAtMs?: number; skipFinalize?: boolean; isRetry?: boolean },
+) {
   const state = useAppStore.getState();
   const item = state.queue[index];
   if (!item) {
@@ -372,6 +410,9 @@ async function loadCurrent(index: number, options: { autoplay: boolean; startAtM
   }
   if (!options.skipFinalize) {
     finalizeCurrentHistory(false);
+  }
+  if (!options.isRetry) {
+    autoRetryAvailable = true;
   }
   const token = ++loadToken;
   historyRecordToken += 1;
@@ -389,6 +430,7 @@ async function loadCurrent(index: number, options: { autoplay: boolean; startAtM
   try {
     let url: string;
     let kind: "local" | "remote";
+    let refreshedTrack: Song | null = null;
     if (item.song.source === "local") {
       kind = "local";
       url = await bridge.libraryLocalAudio(item.song.id);
@@ -400,9 +442,20 @@ async function loadCurrent(index: number, options: { autoplay: boolean; startAtM
         throw new Error("No playable stream was returned for this track.");
       }
       url = info.url;
+      refreshedTrack = info.track ?? null;
     }
     if (token !== loadToken) {
       return;
+    }
+    if (refreshedTrack) {
+      const queueState = useAppStore.getState();
+      const updatedQueue = queueState.queue.map((entry, entryIndex) =>
+        entryIndex === index && entry.song.id === refreshedTrack?.id
+          ? { ...entry, song: { ...entry.song, ...refreshedTrack } }
+          : entry,
+      );
+      useAppStore.setState({ queue: updatedQueue });
+      scheduleQueuePersist();
     }
     const current = useAppStore.getState();
     playerEngine.setSpeed(current.settings.playbackSpeed);
@@ -480,6 +533,7 @@ async function stopAndUnload(resetEngine: boolean) {
 
 export const useAppStore = create<AppState>((set, get) => ({
   initialized: false,
+  onboardingStep: "welcome",
   booting: false,
   bootError: null,
   profile: null,
@@ -639,11 +693,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  createProfile: async (username, displayName, bio) => {
+  createProfile: async (username, displayName, bio, avatarUri = null, bannerUri = null) => {
     const profile = await bridge.profileCreate(
       username,
       displayName.trim() ? displayName.trim() : null,
       bio.trim() ? bio.trim() : null,
+      avatarUri,
+      bannerUri,
     );
     set((state) => ({
       profile,
@@ -690,6 +746,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       routeHistory: [],
       routeDirection: "replace",
       routeKey: get().routeKey + 1,
+      onboardingStep: "welcome",
       addToPlaylistSong: null,
       sleepTimerEndsAt: null,
       libraryRevision: get().libraryRevision + 1,
@@ -1124,20 +1181,29 @@ export const useAppStore = create<AppState>((set, get) => ({
       return false;
     }
     try {
-      const dataUrl = await fileToDataUrl(file);
-      const base64 = dataUrl.split(",")[1] ?? "";
-      const binary = atob(base64.slice(0, Math.min(base64.length, 1024 * 1024)));
-      const headerBytes = new Uint8Array(binary.length);
-      for (let index = 0; index < binary.length; index += 1) {
-        headerBytes[index] = binary.charCodeAt(index);
-      }
-      const tags = parseId3(headerBytes.buffer);
       const inferred = inferFromFileName(file.name);
-      const durationMs = await readAudioDuration(dataUrl);
+      const tags = await parseAudioMetadata(file).catch(() => ({
+        title: null,
+        artist: null,
+        album: null,
+        artworkDataUrl: null,
+      }));
+      const durationUrl = URL.createObjectURL(file);
+      let durationMs = 0;
+      try {
+        durationMs = await readAudioDuration(durationUrl);
+      } finally {
+        URL.revokeObjectURL(durationUrl);
+      }
       let artworkUrl = tags.artworkDataUrl;
       if (artworkUrl) {
-        artworkUrl = await bridge.saveMedia("playlist", artworkUrl);
+        try {
+          artworkUrl = await bridge.saveMedia("playlist", artworkUrl);
+        } catch {
+          artworkUrl = null;
+        }
       }
+      const dataUrl = await fileToDataUrl(file);
       const song = await bridge.libraryLocalImport({
         fileName: file.name,
         dataUrl,
@@ -1222,6 +1288,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().pushToast(safeError(error), "error");
       void get().refreshSearchHistory();
     }
+  },
+
+  setOnboardingStep: (step) => {
+    set({ onboardingStep: step });
   },
 
   navigate: (route) => {

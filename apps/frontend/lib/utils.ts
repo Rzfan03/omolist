@@ -105,6 +105,142 @@ export function safeError(error: unknown): string {
   return "Something went wrong. Try again.";
 }
 
+const ARTWORK_SIZE_SUFFIX = "=w1200-h1200-l90-rj";
+const YT_THUMBNAIL_NAMES = [
+  "maxresdefault.jpg",
+  "sddefault.jpg",
+  "hqdefault.jpg",
+  "mqdefault.jpg",
+  "default.jpg",
+];
+
+function parseHttpUrl(value: string): URL | null {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function isGoogleArtworkUrl(url: string): boolean {
+  return (
+    url.includes("googleusercontent.com") ||
+    url.includes("ggpht.com") ||
+    url.includes("ytimg.com") ||
+    url.includes("img.youtube.com")
+  );
+}
+
+function isYtimgHost(hostname: string): boolean {
+  return (
+    hostname === "ytimg.com" ||
+    hostname.endsWith(".ytimg.com") ||
+    hostname === "img.youtube.com"
+  );
+}
+
+/**
+ * YouTube search responses return signed thumbnail URLs with short-lived `sqp` and `rs` query
+ * parameters. Once the signature expires every rendition built from that URL fails, so drop the
+ * expiring parameters and use the stable public thumbnail path instead.
+ */
+export function withoutExpiringYtimgQuery(url: string): string {
+  const parsed = parseHttpUrl(url);
+  if (!parsed || !isYtimgHost(parsed.hostname)) {
+    return url;
+  }
+  const pairs = parsed.search.replace(/^\?/, "").split("&").filter(Boolean);
+  const kept = pairs.filter((pair) => {
+    const key = pair.split("=", 1)[0];
+    return key !== "sqp" && key !== "rs";
+  });
+  if (kept.length === pairs.length) {
+    return url;
+  }
+  const query = kept.length > 0 ? `?${kept.join("&")}` : "";
+  return `${parsed.origin}${parsed.pathname}${query}${parsed.hash}`;
+}
+
+export function upgradeArtworkUrl(url: string | null | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+  const trimmed = url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const canonical = withoutExpiringYtimgQuery(trimmed);
+  if (!isGoogleArtworkUrl(canonical)) {
+    return canonical;
+  }
+  const queryIndex = canonical.indexOf("?");
+  const baseAndPath = queryIndex >= 0 ? canonical.slice(0, queryIndex) : canonical;
+  const query = queryIndex >= 0 ? canonical.slice(queryIndex) : "";
+  const parsed = parseHttpUrl(canonical);
+  if (parsed && isYtimgHost(parsed.hostname)) {
+    const pathname = parsed.pathname;
+    for (const old of ["hqdefault.jpg", "mqdefault.jpg", "sddefault.jpg", "default.jpg"]) {
+      if (pathname.endsWith(`/${old}`)) {
+        return `${parsed.origin}${pathname.slice(0, -old.length)}maxresdefault.jpg${query}`;
+      }
+    }
+    return canonical;
+  }
+  const equalsIndex = baseAndPath.lastIndexOf("=");
+  if (equalsIndex >= 0) {
+    const suffix = baseAndPath.slice(equalsIndex + 1);
+    if (/^[ws]\d+/.test(suffix)) {
+      return `${baseAndPath.slice(0, equalsIndex)}${ARTWORK_SIZE_SUFFIX}${query}`;
+    }
+  }
+  return canonical;
+}
+
+/**
+ * Ordered image URLs to try for a cover. Higher resolution sizes are attempted first, but every
+ * thumbnail rendition falls back to the sizes YouTube always serves so a missing maxres image does
+ * not hide the cover.
+ */
+export function artworkCandidates(url: string | null | undefined): string[] {
+  if (!url) {
+    return [];
+  }
+  const trimmed = url.trim();
+  if (!trimmed) {
+    return [];
+  }
+  const parsed = parseHttpUrl(trimmed);
+  if (!parsed || !isGoogleArtworkUrl(trimmed)) {
+    return [trimmed];
+  }
+
+  const candidates: string[] = [];
+  const add = (value: string | null | undefined) => {
+    if (value && !candidates.includes(value)) {
+      candidates.push(value);
+    }
+  };
+
+  if (isYtimgHost(parsed.hostname)) {
+    const videoMatch = parsed.pathname.match(/\/vi(?:_webp)?\/([^/]+)\//);
+    if (videoMatch) {
+      const base = `${parsed.origin}/vi/${videoMatch[1]}/`;
+      for (const name of YT_THUMBNAIL_NAMES) {
+        add(`${base}${name}`);
+      }
+      return candidates;
+    }
+    add(withoutExpiringYtimgQuery(trimmed));
+    add(upgradeArtworkUrl(trimmed));
+    return candidates;
+  }
+
+  add(upgradeArtworkUrl(trimmed));
+  add(trimmed);
+  return candidates;
+}
+
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

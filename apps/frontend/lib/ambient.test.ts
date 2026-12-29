@@ -14,14 +14,6 @@ function createPixels(colors: Array<[number, number, number]>, width: number, he
   return data;
 }
 
-function parseRgb(color: string): [number, number, number] {
-  const match = color.match(/rgb\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*\)/);
-  if (!match) {
-    throw new Error(`Unexpected color format: ${color}`);
-  }
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
-}
-
 describe("paletteFromPixels", () => {
   it("returns three distinct colors for a colorful cover", () => {
     const data = createPixels(
@@ -35,7 +27,7 @@ describe("paletteFromPixels", () => {
     );
     const palette = paletteFromPixels(data, 6, 6);
     expect(palette).not.toBeNull();
-    const colors = palette!.map(parseRgb);
+    const colors = palette!;
     expect(colors).toHaveLength(3);
     expect(new Set(colors.map((color) => color.join(","))).size).toBe(3);
     const reds = colors.filter((color) => color[0] > color[1] && color[0] > color[2]);
